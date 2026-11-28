@@ -1,0 +1,32 @@
+// Carga y valida las variables de entorno UNA vez al arrancar.
+// Si falta algo o está mal, la API no arranca y te dice exactamente qué variable falla.
+import 'dotenv/config';
+import { z } from 'zod';
+
+const envSchema = z.object({
+  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+  PORT: z.coerce.number().int().positive().default(4000),
+  DATABASE_URL: z.string().min(1, 'DATABASE_URL es obligatoria'),
+  JWT_ACCESS_SECRET: z.string().min(32, 'JWT_ACCESS_SECRET debe tener al menos 32 caracteres'),
+  ACCESS_TOKEN_TTL: z.string().default('15m'),
+  REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().positive().default(30),
+  CORS_ORIGINS: z.string().default('http://localhost:3000'),
+});
+
+const parsed = envSchema.safeParse(process.env);
+
+if (!parsed.success) {
+  console.error('❌ Variables de entorno inválidas:');
+  for (const issue of parsed.error.issues) {
+    console.error(`   - ${issue.path.join('.')}: ${issue.message}`);
+  }
+  process.exit(1);
+}
+
+export const env = Object.freeze({
+  ...parsed.data,
+  isProduction: parsed.data.NODE_ENV === 'production',
+  corsOrigins: parsed.data.CORS_ORIGINS.split(',')
+    .map((origin) => origin.trim())
+    .filter(Boolean),
+});

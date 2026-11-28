@@ -1,0 +1,510 @@
+// Triunfa Beca — esquema Prisma (alcance para la presentación del 3 de diciembre)
+// Versión de Prisma: 6.x (NO 7: Prisma 7 exige prisma.config.ts y adaptadores, y genera TypeScript).
+// Base de datos: PostgreSQL (Neon). Variables: DATABASE_URL y DIRECT_URL (ver README).
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL") // conexión que usa la API
+  directUrl = env("DIRECT_URL")   // conexión que usan las migraciones
+}
+
+// ─────────────────────────────── ENUMS ───────────────────────────────
+
+enum Role {
+  ADMIN
+  ASESOR
+  DOCENTE
+  APODERADO
+  ALUMNO
+}
+
+enum LeadStatus {
+  NUEVO
+  CONTACTADO
+  INTERESADO
+  PRE_MATRICULADO
+  MATRICULADO
+  PERDIDO
+}
+
+enum LeadSource {
+  FORMULARIO_WEB
+  CHATBOT
+  WHATSAPP
+  PRESENCIAL
+}
+
+enum AiPriority {
+  ALTA
+  MEDIA
+  BAJA
+}
+
+enum PreEnrollmentStatus {
+  PENDIENTE
+  APROBADA
+  RECHAZADA
+}
+
+enum EnrollmentStatus {
+  ACTIVA
+  RETIRADA
+  FINALIZADA
+}
+
+enum AttendanceMethod {
+  QR
+  MANUAL
+}
+
+enum ChatRole {
+  USER
+  ASSISTANT
+}
+
+enum AiFeature {
+  ASISTENTE_WEB
+  CLASIFICACION_LEAD
+  BORRADOR_WHATSAPP
+  TUTOR
+}
+
+// ───────────────────────────── IDENTIDAD ─────────────────────────────
+
+model User {
+  id           String    @id @default(uuid()) @db.Uuid
+  email        String    @unique
+  fullName     String    @map("full_name")
+  passwordHash String    @map("password_hash")
+  role         Role
+  isActive     Boolean   @default(true) @map("is_active")
+  lastLoginAt  DateTime? @map("last_login_at")
+  createdAt    DateTime  @default(now()) @map("created_at")
+  updatedAt    DateTime  @updatedAt @map("updated_at")
+
+  student       Student?
+  guardian      Guardian?
+  refreshTokens RefreshToken[]
+  assignedLeads Lead[]         @relation("LeadAssignee")
+  activities    LeadActivity[]
+  chatSessions  ChatSession[]
+  aiUsage       AiUsage[]
+
+  @@map("users")
+}
+
+model RefreshToken {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  tokenHash String    @unique @map("token_hash") // nunca se guarda el token en texto plano
+  expiresAt DateTime  @map("expires_at")
+  revokedAt DateTime? @map("revoked_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("refresh_tokens")
+}
+
+// ───────────────────────────── PERSONAS ─────────────────────────────
+
+model Student {
+  id             String    @id @default(uuid()) @db.Uuid
+  userId         String?   @unique @map("user_id") @db.Uuid
+  firstName      String    @map("first_name")
+  lastNameFather String    @map("last_name_father")
+  lastNameMother String    @map("last_name_mother")
+  dni            String    @unique @db.VarChar(8)
+  birthDate      DateTime  @map("birth_date") @db.Date
+  phone          String    @db.VarChar(9)
+  email          String
+  createdAt      DateTime  @default(now()) @map("created_at")
+  updatedAt      DateTime  @updatedAt @map("updated_at")
+  deletedAt      DateTime? @map("deleted_at")
+
+  user        User?              @relation(fields: [userId], references: [id])
+  guardians   StudentGuardian[]
+  enrollments Enrollment[]
+  examResults ExamResult[]
+  attendance  AttendanceRecord[]
+
+  @@map("students")
+}
+
+model Guardian {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String?  @unique @map("user_id") @db.Uuid
+  fullName  String   @map("full_name")
+  dni       String   @unique @db.VarChar(8)
+  phone     String   @db.VarChar(9)
+  email     String?
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  user     User?             @relation(fields: [userId], references: [id])
+  students StudentGuardian[]
+
+  @@map("guardians")
+}
+
+// Un apoderado puede tener varios hijos y un alumno varios apoderados.
+model StudentGuardian {
+  studentId    String @map("student_id") @db.Uuid
+  guardianId   String @map("guardian_id") @db.Uuid
+  relationship String @default("Apoderado") // Padre, Madre, Tío, etc.
+
+  student  Student  @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  guardian Guardian @relation(fields: [guardianId], references: [id], onDelete: Cascade)
+
+  @@id([studentId, guardianId])
+  @@map("student_guardians")
+}
+
+// ─────────────────────────── CATÁLOGO ACADÉMICO ───────────────────────────
+
+model Level {
+  id          String  @id @default(uuid()) @db.Uuid
+  slug        String  @unique // inicial, primaria, secundaria, preuniversitario
+  name        String
+  description String
+  sortOrder   Int     @default(0) @map("sort_order")
+  isActive    Boolean @default(true) @map("is_active")
+
+  grades         Grade[]
+  leads          Lead[]
+  preEnrollments PreEnrollment[]
+  enrollments    Enrollment[]
+  exams          Exam[]
+
+  @@map("levels")
+}
+
+model Grade {
+  id        String @id @default(uuid()) @db.Uuid
+  levelId   String @map("level_id") @db.Uuid
+  name      String // "3 años", "1er grado", "5to secundaria", "Ciclo regular"
+  sortOrder Int    @default(0) @map("sort_order")
+
+  level          Level           @relation(fields: [levelId], references: [id], onDelete: Cascade)
+  preEnrollments PreEnrollment[]
+  enrollments    Enrollment[]
+
+  @@unique([levelId, name])
+  @@map("grades")
+}
+
+model Service {
+  id          String  @id @default(uuid()) @db.Uuid
+  slug        String  @unique // reforzamiento, preuniversitario, asesoria-beca18, talleres
+  name        String
+  description String?
+  isActive    Boolean @default(true) @map("is_active")
+
+  leads          Lead[]
+  preEnrollments PreEnrollment[]
+  enrollments    Enrollment[]
+
+  @@map("services")
+}
+
+model Shift {
+  id        String @id @default(uuid()) @db.Uuid
+  slug      String @unique // manana, tarde
+  name      String // "Turno Mañana"
+  days      String // "Lunes a viernes"
+  startTime String @map("start_time") // "08:00"
+  endTime   String @map("end_time")   // "12:00"
+
+  preEnrollments PreEnrollment[]
+  enrollments    Enrollment[]
+
+  @@map("shifts")
+}
+
+// ─────────────────────────────── CAPTACIÓN ───────────────────────────────
+
+model Lead {
+  id             String     @id @default(uuid()) @db.Uuid
+  fullName       String     @map("full_name")
+  dni            String?    @db.VarChar(8)
+  phone          String     @db.VarChar(9)
+  email          String?
+  message        String?
+  levelId        String?    @map("level_id") @db.Uuid
+  serviceId      String?    @map("service_id") @db.Uuid
+  source         LeadSource @default(FORMULARIO_WEB)
+  status         LeadStatus @default(NUEVO)
+  assignedToId   String?    @map("assigned_to_id") @db.Uuid
+  consentAt      DateTime   @map("consent_at")
+  idempotencyKey String?    @unique @map("idempotency_key") // evita duplicados por doble clic
+
+  // Resultado de la IA (se llena después de crear el lead)
+  aiPriority   AiPriority? @map("ai_priority")
+  aiSummary    String?     @map("ai_summary")
+  aiNextAction String?     @map("ai_next_action")
+  aiClassifiedAt DateTime? @map("ai_classified_at")
+
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+  deletedAt DateTime? @map("deleted_at")
+
+  level         Level?          @relation(fields: [levelId], references: [id])
+  service       Service?        @relation(fields: [serviceId], references: [id])
+  assignedTo    User?           @relation("LeadAssignee", fields: [assignedToId], references: [id])
+  activities    LeadActivity[]
+  preEnrollment PreEnrollment?
+
+  @@index([status])
+  @@index([createdAt])
+  @@index([phone])
+  @@map("leads")
+}
+
+model LeadActivity {
+  id         String      @id @default(uuid()) @db.Uuid
+  leadId     String      @map("lead_id") @db.Uuid
+  userId     String?     @map("user_id") @db.Uuid // null = acción del sistema o de la IA
+  type       String // STATUS_CHANGE, NOTE, CALL, WHATSAPP, AI
+  fromStatus LeadStatus? @map("from_status")
+  toStatus   LeadStatus? @map("to_status")
+  note       String?
+  createdAt  DateTime    @default(now()) @map("created_at")
+
+  lead Lead  @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  user User? @relation(fields: [userId], references: [id])
+
+  @@index([leadId, createdAt])
+  @@map("lead_activities")
+}
+
+// ─────────────────────────────── MATRÍCULA ───────────────────────────────
+
+// Guarda tal cual lo que envió la familia desde la web.
+// Al aprobarla se crean (o vinculan) Student, Guardian, User y Enrollment en una transacción.
+model PreEnrollment {
+  id     String              @id @default(uuid()) @db.Uuid
+  status PreEnrollmentStatus @default(PENDIENTE)
+  leadId String?             @unique @map("lead_id") @db.Uuid
+
+  // Paso 1: estudiante
+  studentFirstName      String   @map("student_first_name")
+  studentLastNameFather String   @map("student_last_name_father")
+  studentLastNameMother String   @map("student_last_name_mother")
+  studentDni            String   @map("student_dni") @db.VarChar(8)
+  studentBirthDate      DateTime @map("student_birth_date") @db.Date
+  studentPhone          String   @map("student_phone") @db.VarChar(9)
+  studentEmail          String   @map("student_email")
+
+  // Paso 2: información académica
+  levelId   String @map("level_id") @db.Uuid
+  gradeId   String @map("grade_id") @db.Uuid
+  serviceId String @map("service_id") @db.Uuid
+  shiftId   String @map("shift_id") @db.Uuid
+
+  // Paso 3: apoderado
+  guardianFullName String  @map("guardian_full_name")
+  guardianDni      String  @map("guardian_dni") @db.VarChar(8)
+  guardianPhone    String  @map("guardian_phone") @db.VarChar(9)
+  guardianEmail    String? @map("guardian_email")
+
+  consentAt       DateTime  @map("consent_at")
+  reviewedById    String?   @map("reviewed_by_id") @db.Uuid
+  reviewedAt      DateTime? @map("reviewed_at")
+  rejectionReason String?   @map("rejection_reason")
+  enrollmentId    String?   @unique @map("enrollment_id") @db.Uuid
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+
+  lead       Lead?       @relation(fields: [leadId], references: [id])
+  level      Level       @relation(fields: [levelId], references: [id])
+  grade      Grade       @relation(fields: [gradeId], references: [id])
+  service    Service     @relation(fields: [serviceId], references: [id])
+  shift      Shift       @relation(fields: [shiftId], references: [id])
+  enrollment Enrollment? @relation(fields: [enrollmentId], references: [id])
+
+  @@index([status])
+  @@map("pre_enrollments")
+}
+
+model Enrollment {
+  id        String           @id @default(uuid()) @db.Uuid
+  studentId String           @map("student_id") @db.Uuid
+  levelId   String           @map("level_id") @db.Uuid
+  gradeId   String           @map("grade_id") @db.Uuid
+  serviceId String           @map("service_id") @db.Uuid
+  shiftId   String           @map("shift_id") @db.Uuid
+  period    String // "2026-II", "2027-I"
+  status    EnrollmentStatus @default(ACTIVA)
+  createdAt DateTime         @default(now()) @map("created_at")
+  updatedAt DateTime         @updatedAt @map("updated_at")
+
+  student       Student        @relation(fields: [studentId], references: [id])
+  level         Level          @relation(fields: [levelId], references: [id])
+  grade         Grade          @relation(fields: [gradeId], references: [id])
+  service       Service        @relation(fields: [serviceId], references: [id])
+  shift         Shift          @relation(fields: [shiftId], references: [id])
+  preEnrollment PreEnrollment?
+
+  @@unique([studentId, period])
+  @@map("enrollments")
+}
+
+// ─────────────────────────────── ASISTENCIA ───────────────────────────────
+
+model AttendanceRecord {
+  id        String           @id @default(uuid()) @db.Uuid
+  studentId String           @map("student_id") @db.Uuid
+  date      DateTime         @db.Date
+  method    AttendanceMethod @default(QR)
+  createdAt DateTime         @default(now()) @map("created_at")
+
+  student Student @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@unique([studentId, date]) // una asistencia por alumno por día
+  @@map("attendance_records")
+}
+
+// ─────────────────────────────── SIMULACROS ───────────────────────────────
+
+model Exam {
+  id        String   @id @default(uuid()) @db.Uuid
+  name      String // "Simulacro N.° 5 — Tipo San Marcos"
+  date      DateTime @db.Date
+  levelId   String   @map("level_id") @db.Uuid
+  maxScore  Decimal  @map("max_score") @db.Decimal(6, 2)
+  createdAt DateTime @default(now()) @map("created_at")
+
+  level   Level        @relation(fields: [levelId], references: [id])
+  results ExamResult[]
+
+  @@map("exams")
+}
+
+model ExamResult {
+  id         String   @id @default(uuid()) @db.Uuid
+  examId     String   @map("exam_id") @db.Uuid
+  studentId  String   @map("student_id") @db.Uuid
+  totalScore Decimal  @map("total_score") @db.Decimal(6, 2)
+  rank       Int? // se recalcula al guardar resultados
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  exam         Exam              @relation(fields: [examId], references: [id], onDelete: Cascade)
+  student      Student           @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  courseScores ExamCourseScore[]
+
+  @@unique([examId, studentId])
+  @@map("exam_results")
+}
+
+// Puntaje por curso: alimenta al tutor IA ("tus temas débiles").
+model ExamCourseScore {
+  id           String  @id @default(uuid()) @db.Uuid
+  examResultId String  @map("exam_result_id") @db.Uuid
+  course       String // Aritmética, Álgebra, Razonamiento Verbal, ...
+  correct      Int
+  total        Int
+  score        Decimal @db.Decimal(6, 2)
+
+  examResult ExamResult @relation(fields: [examResultId], references: [id], onDelete: Cascade)
+
+  @@unique([examResultId, course])
+  @@map("exam_course_scores")
+}
+
+// ───────────────────────── CMS (contenido de la web pública) ─────────────────────────
+
+model AdmittedStudent {
+  id          String   @id @default(uuid()) @db.Uuid
+  fullName    String   @map("full_name")
+  university  String
+  career      String
+  year        Int
+  photoUrl    String?  @map("photo_url")
+  quote       String?
+  isPublished Boolean  @default(true) @map("is_published")
+  sortOrder   Int      @default(0) @map("sort_order")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  @@map("admitted_students")
+}
+
+model Workshop {
+  id          String  @id @default(uuid()) @db.Uuid
+  name        String // Ajedrez, Manualidades, Fútbol
+  description String
+  imageUrl    String? @map("image_url")
+  schedule    String  @default("Sábados")
+  isPublished Boolean @default(true) @map("is_published")
+  sortOrder   Int     @default(0) @map("sort_order")
+
+  @@map("workshops")
+}
+
+model Faq {
+  id          String  @id @default(uuid()) @db.Uuid
+  question    String
+  answer      String
+  isPublished Boolean @default(true) @map("is_published")
+  sortOrder   Int     @default(0) @map("sort_order")
+
+  @@map("faqs")
+}
+
+// Clave-valor para datos de contacto y textos sueltos: phone, email, address, whatsapp...
+model SiteSetting {
+  key       String   @id
+  value     String
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("site_settings")
+}
+
+// ─────────────────────────────────── IA ───────────────────────────────────
+
+model ChatSession {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String?   @map("user_id") @db.Uuid // null = visitante anónimo de la web
+  feature   AiFeature
+  createdAt DateTime  @default(now()) @map("created_at")
+
+  user     User?         @relation(fields: [userId], references: [id])
+  messages ChatMessage[]
+
+  @@index([userId])
+  @@map("chat_sessions")
+}
+
+model ChatMessage {
+  id        String   @id @default(uuid()) @db.Uuid
+  sessionId String   @map("session_id") @db.Uuid
+  role      ChatRole
+  content   String
+  createdAt DateTime @default(now()) @map("created_at")
+
+  session ChatSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@index([sessionId, createdAt])
+  @@map("chat_messages")
+}
+
+// Control de costo: tokens por usuario y por funcionalidad.
+model AiUsage {
+  id           String    @id @default(uuid()) @db.Uuid
+  userId       String?   @map("user_id") @db.Uuid
+  feature      AiFeature
+  model        String
+  inputTokens  Int       @map("input_tokens")
+  outputTokens Int       @map("output_tokens")
+  createdAt    DateTime  @default(now()) @map("created_at")
+
+  user User? @relation(fields: [userId], references: [id])
+
+  @@index([userId, createdAt])
+  @@map("ai_usage")
+}
