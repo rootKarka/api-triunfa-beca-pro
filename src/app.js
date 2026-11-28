@@ -14,6 +14,8 @@ import { errorHandler, notFoundHandler } from './shared/middlewares/error-handle
 import { authenticate, authorize } from './shared/middlewares/auth.js';
 import { authRouter } from './modules/auth/auth.routes.js';
 import { cmsPublicRouter } from './modules/cms/cms.routes.js';
+import { cmsAdminRouter } from './modules/cms/cms.admin.routes.js';
+import { registerCmsSubscribers } from './modules/cms/index.js';
 import { leadsAdminRouter, leadsPublicRouter } from './modules/leads/leads.routes.js';
 import {
   preEnrollmentsAdminRouter,
@@ -80,9 +82,11 @@ export function createApp() {
   app.use('/api/v1/admin/leads', ...staff, leadsAdminRouter);
   app.use('/api/v1/admin/pre-enrollments', ...staff, preEnrollmentsAdminRouter);
   app.use('/api/v1/admin/users', ...staff, usersAdminRouter);
+  app.use('/api/v1/admin/cms', authenticate, authorize('ADMIN'), cmsAdminRouter);
 
-  // Suscriptores de eventos (ej. la IA clasifica cada lead nuevo).
+  // Suscriptores de eventos: la IA clasifica cada lead nuevo; la web se regenera al cambiar el contenido.
   registerAiSubscribers();
+  registerCmsSubscribers();
 
   app.use(notFoundHandler);
   app.use(errorHandler);

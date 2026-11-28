@@ -4,6 +4,7 @@
 import 'dotenv/config';
 import bcrypt from 'bcryptjs';
 import { PrismaClient } from '@prisma/client';
+import { defaultSections } from '../src/modules/cms/sections/index.js';
 
 const prisma = new PrismaClient();
 
@@ -85,30 +86,35 @@ async function reset() {
   await prisma.admittedStudent.deleteMany();
   await prisma.faq.deleteMany();
   await prisma.siteSetting.deleteMany();
+  await prisma.pageSection.deleteMany();
 }
 
 async function seedCatalog() {
   const levelData = [
     {
       slug: 'inicial',
+      icon: 'blocks',
       name: 'Inicial',
       description: 'Primeros pasos para desarrollar habilidades y aprender jugando.',
       grades: ['3 años', '4 años', '5 años'],
     },
     {
       slug: 'primaria',
+      icon: 'pencil-ruler',
       name: 'Primaria',
       description: 'Refuerzo académico y acompañamiento para fortalecer conocimientos.',
       grades: ['1er grado', '2do grado', '3er grado', '4to grado', '5to grado', '6to grado'],
     },
     {
       slug: 'secundaria',
+      icon: 'library',
       name: 'Secundaria',
       description: 'Refuerzo y preparación para afrontar con éxito cada etapa escolar.',
       grades: ['1ro de secundaria', '2do de secundaria', '3ro de secundaria', '4to de secundaria', '5to de secundaria'],
     },
     {
       slug: 'preuniversitario',
+      icon: 'graduation-cap',
       name: 'Preuniversitario',
       description: 'Preparación académica para estudiantes que buscan ingresar a la universidad.',
       grades: ['Ciclo regular', 'Ciclo intensivo', 'Ciclo repaso'],
@@ -120,6 +126,7 @@ async function seedCatalog() {
     levels[level.slug] = await prisma.level.create({
       data: {
         slug: level.slug,
+        icon: level.icon,
         name: level.name,
         description: level.description,
         sortOrder: index,
@@ -130,21 +137,21 @@ async function seedCatalog() {
   }
 
   const services = {};
-  for (const service of [
+  for (const [sortOrder, service] of [
     { slug: 'reforzamiento', name: 'Reforzamiento escolar', description: 'Refuerzo para Inicial, Primaria y Secundaria.' },
     { slug: 'preuniversitario', name: 'Preparación preuniversitaria', description: 'Preparación para exámenes de admisión.' },
     { slug: 'asesoria-beca18', name: 'Asesoría Beca 18', description: 'Orientación sobre requisitos, etapas y documentos del concurso.' },
     { slug: 'talleres', name: 'Talleres de sábado', description: 'Ajedrez, manualidades y fútbol.' },
-  ]) {
-    services[service.slug] = await prisma.service.create({ data: service });
+  ].entries()) {
+    services[service.slug] = await prisma.service.create({ data: { ...service, sortOrder } });
   }
 
   const shifts = {
     manana: await prisma.shift.create({
-      data: { slug: 'manana', name: 'Turno Mañana', days: 'Lunes a viernes', startTime: '08:00', endTime: '12:00' },
+      data: { slug: 'manana', name: 'Turno Mañana', days: 'Lunes a viernes', startTime: '08:00', endTime: '12:00', sortOrder: 0 },
     }),
     tarde: await prisma.shift.create({
-      data: { slug: 'tarde', name: 'Turno Tarde', days: 'Lunes a viernes', startTime: '15:00', endTime: '18:00' },
+      data: { slug: 'tarde', name: 'Turno Tarde', days: 'Lunes a viernes', startTime: '15:00', endTime: '18:00', sortOrder: 1 },
     }),
   };
 
@@ -490,6 +497,9 @@ async function seedPreEnrollments({ levels, services, shifts }) {
 }
 
 async function seedCms() {
+  // Secciones de la web con su contenido inicial (validado con el mismo esquema que usa el panel).
+  await prisma.pageSection.createMany({ data: defaultSections() });
+
   await prisma.workshop.createMany({
     data: [
       { name: 'Ajedrez', description: 'Desarrolla concentración, estrategia y pensamiento lógico.', sortOrder: 0 },

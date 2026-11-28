@@ -53,6 +53,14 @@ export function errorHandler(err, req, res, next) {
         },
       });
     }
+    if (err.code === 'P2003') {
+      return res.status(409).json({
+        error: {
+          code: 'IN_USE',
+          message: 'No se puede eliminar porque está en uso. Desactívalo en lugar de eliminarlo.',
+        },
+      });
+    }
     if (err.code === 'P2025') {
       return res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Recurso no encontrado' } });
     }

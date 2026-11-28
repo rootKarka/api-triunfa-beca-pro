@@ -35,14 +35,37 @@ export function createLeadsRepository(prisma) {
     findById(id) {
       return prisma.lead.findFirst({
         where: { id, deletedAt: null },
-        include: {
+        select: {
+          id: true,
+          fullName: true,
+          dni: true,
+          phone: true,
+          email: true,
+          message: true,
+          source: true,
+          status: true,
+          assignedToId: true,
+          aiPriority: true,
+          aiSummary: true,
+          aiNextAction: true,
+          aiClassifiedAt: true,
+          createdAt: true,
+          updatedAt: true,
           level: { select: { id: true, name: true } },
           service: { select: { id: true, name: true, slug: true } },
           assignedTo: { select: { id: true, fullName: true } },
           preEnrollment: { select: { id: true, status: true } },
           activities: {
             orderBy: { createdAt: 'desc' },
-            include: { user: { select: { id: true, fullName: true } } },
+            select: {
+              id: true,
+              type: true,
+              fromStatus: true,
+              toStatus: true,
+              note: true,
+              createdAt: true,
+              user: { select: { id: true, fullName: true } },
+            },
           },
         },
       });

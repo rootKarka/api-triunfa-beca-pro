@@ -1,6 +1,6 @@
 // Triunfa Beca — esquema Prisma (alcance para la presentación del 3 de diciembre)
 // Versión de Prisma: 6.x (NO 7: Prisma 7 exige prisma.config.ts y adaptadores, y genera TypeScript).
-// Base de datos: PostgreSQL (Neon). Variables: DATABASE_URL y DIRECT_URL (ver README).
+// Base de datos: PostgreSQL (Neon). Variable: DATABASE_URL (ver README).
 
 generator client {
   provider = "prisma-client-js"
@@ -8,8 +8,7 @@ generator client {
 
 datasource db {
   provider  = "postgresql"
-  url       = env("DATABASE_URL") // conexión que usa la API
-  directUrl = env("DIRECT_URL")   // conexión que usan las migraciones
+  url      = env("DATABASE_URL") // conexión directa de Neon (sin "-pooler"), usada por la API y las migraciones
 }
 
 // ─────────────────────────────── ENUMS ───────────────────────────────
@@ -172,6 +171,8 @@ model Level {
   slug        String  @unique // inicial, primaria, secundaria, preuniversitario
   name        String
   description String
+  icon        String? // nombre de ícono (ver ICONS en cms/sections)
+  imageUrl    String? @map("image_url")
   sortOrder   Int     @default(0) @map("sort_order")
   isActive    Boolean @default(true) @map("is_active")
 
@@ -188,7 +189,8 @@ model Grade {
   id        String @id @default(uuid()) @db.Uuid
   levelId   String @map("level_id") @db.Uuid
   name      String // "3 años", "1er grado", "5to secundaria", "Ciclo regular"
-  sortOrder Int    @default(0) @map("sort_order")
+  sortOrder Int     @default(0) @map("sort_order")
+  isActive  Boolean @default(true) @map("is_active")
 
   level          Level           @relation(fields: [levelId], references: [id], onDelete: Cascade)
   preEnrollments PreEnrollment[]
@@ -203,6 +205,7 @@ model Service {
   slug        String  @unique // reforzamiento, preuniversitario, asesoria-beca18, talleres
   name        String
   description String?
+  sortOrder   Int     @default(0) @map("sort_order")
   isActive    Boolean @default(true) @map("is_active")
 
   leads          Lead[]
@@ -217,8 +220,10 @@ model Shift {
   slug      String @unique // manana, tarde
   name      String // "Turno Mañana"
   days      String // "Lunes a viernes"
-  startTime String @map("start_time") // "08:00"
-  endTime   String @map("end_time")   // "12:00"
+  startTime String  @map("start_time") // "08:00"
+  endTime   String  @map("end_time") // "12:00"
+  sortOrder Int     @default(0) @map("sort_order")
+  isActive  Boolean @default(true) @map("is_active")
 
   preEnrollments PreEnrollment[]
   enrollments    Enrollment[]
@@ -463,6 +468,19 @@ model SiteSetting {
   updatedAt DateTime @updatedAt @map("updated_at")
 
   @@map("site_settings")
+}
+
+// Textos, fotos y botones de cada sección de la web. El diseño es fijo; el contenido, editable.
+// "content" es JSON validado por un esquema Zod por sección (src/modules/cms/sections).
+model PageSection {
+  key         String   @id // hero, por-que-elegirnos, beca18, horarios, ...
+  isVisible   Boolean  @default(true) @map("is_visible")
+  sortOrder   Int      @default(0) @map("sort_order")
+  content     Json
+  updatedById String?  @map("updated_by_id") @db.Uuid
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  @@map("page_sections")
 }
 
 // ─────────────────────────────────── IA ───────────────────────────────────

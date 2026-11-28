@@ -9,6 +9,7 @@ const emitter = new EventEmitter();
 export const DomainEvents = Object.freeze({
   LEAD_CREATED: 'lead.created',
   PRE_ENROLLMENT_APPROVED: 'pre-enrollment.approved',
+  CONTENT_CHANGED: 'content.changed',
 });
 
 export function publish(eventName, payload) {

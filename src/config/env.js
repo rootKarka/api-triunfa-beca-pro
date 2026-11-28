@@ -18,6 +18,15 @@ const envSchema = z
     GEMINI_API_KEY: z.string().optional(),
     GEMINI_MODEL: z.string().default('gemini-3.5-flash-lite'),
     LLM_TIMEOUT_MS: z.coerce.number().int().positive().default(20000),
+
+    // Cloudinary (fotos de la web). Opcional: sin estas variables, el panel solo acepta links de imagen.
+    CLOUDINARY_CLOUD_NAME: z.string().optional(),
+    CLOUDINARY_API_KEY: z.string().optional(),
+    CLOUDINARY_API_SECRET: z.string().optional(),
+
+    // Aviso a Next.js para regenerar la web cuando cambia el contenido. Opcional hasta desplegar la web.
+    WEB_REVALIDATE_URL: z.string().url().optional(),
+    REVALIDATE_SECRET: z.string().min(16, 'REVALIDATE_SECRET debe tener al menos 16 caracteres').optional(),
   })
   .superRefine((value, ctx) => {
     if (value.LLM_PROVIDER === 'gemini' && !value.GEMINI_API_KEY) {

@@ -21,7 +21,8 @@ api/
 │   ├── shared/events.js     ← eventos de dominio (patrón Observer)
 │   ├── modules/
 │   │   ├── auth/            ← login, refresh, logout, me
-│   │   ├── cms/             ← contenido público de la web
+│   │   ├── cms/             ← contenido de la web: lectura pública y edición (CMS)
+│   │   │   └── sections/    ← definición de campos editables de cada sección (→ esquemas Zod)
 │   │   ├── catalog/         ← validación de niveles, grados, servicios y turnos
 │   │   ├── leads/           ← solicitudes de información + CRM (máquina de estados)
 │   │   ├── pre-enrollments/ ← pre-matrícula y aprobación (transacción)
@@ -136,6 +137,32 @@ curl http://localhost:4000/api/v1/auth/me -H "Authorization: Bearer TOKEN"
 | POST | `/api/v1/admin/pre-enrollments/:id/reject` | ADMIN, ASESOR | `{ reason }` |
 | GET | `/api/v1/admin/users` | ADMIN, ASESOR | Personal activo (`?role=ASESOR`) para el selector "Asignar a" |
 
+### Contenido de la web (CMS) — solo ADMIN, prefijo `/api/v1/admin/cms`
+
+| Método | Ruta | Descripción |
+| --- | --- | --- |
+| GET | `/sections` | Todas las secciones con su contenido y su **definición de campos** (para dibujar el formulario) |
+| GET | `/sections/:key` | Una sección (`hero`, `por-que-elegirnos`, `ingresantes`, `niveles`, `beca18`, `talleres`, `horarios`, `informes`, `matricula`, `contacto`, `seo`) |
+| PUT | `/sections/:key` | `{ content: {...} }` — se valida con el esquema de esa sección |
+| PATCH | `/sections/:key` | `{ isVisible }` — mostrar u ocultar |
+| PUT | `/sections/order` | `{ keys: ["hero", "beca18", ...] }` — nuevo orden |
+| GET / POST | `/:entity` | Listar o crear. Entidades: `levels`, `grades` (`?levelId=`), `services`, `shifts`, `workshops`, `admittedStudents`, `faqs` |
+| PATCH | `/:entity/:id` | Editar solo los campos enviados. Para borrar un campo opcional, envía `null` |
+| DELETE | `/:entity/:id` | Eliminar. Si está en uso (ej. un turno con alumnos), responde `409 IN_USE`: desactívalo con `isActive: false` |
+| PUT | `/:entity/order` | `{ ids: [...] }` — nuevo orden |
+| GET / PUT | `/settings` | Teléfono, WhatsApp, correo, dirección, redes. `""` borra un dato |
+| POST | `/media/signature` | `{ folder: secciones \| talleres \| ingresantes \| niveles \| general }` → firma para subir a Cloudinary |
+| POST | `/media/delete` | `{ publicId }` — borra una foto de Cloudinary |
+
+`GET /api/v1/public/content` ahora también devuelve `sections` (solo las visibles, en orden) y `seo`.
+
+**Cómo sube una foto el panel:**
+
+1. `POST /admin/cms/media/signature` → `{ uploadUrl, apiKey, timestamp, folder, signature }`.
+2. El navegador envía la foto directo a Cloudinary (`FormData` con `file`, `api_key`, `timestamp`, `folder`, `signature` a `uploadUrl`).
+3. Cloudinary responde con `secure_url` y `public_id`; el panel los guarda en la sección o entidad
+   (en una sección, como `{ "url": secure_url, "publicId": public_id, "alt": "descripción" }`).
+
 ### Ejemplos de cuerpo
 
 `POST /api/v1/public/leads` (los ids salen de `/public/content`):
@@ -196,7 +223,16 @@ Notas:
 - Si se supera la cuota gratuita, la API responde `503 AI_RATE_LIMITED` y el resto del sistema sigue funcionando.
 - El consumo de tokens queda registrado en la tabla `ai_usage`.
 
-## 7. Desplegar en Render
+## 7. Fotos con Cloudinary
+
+1. Crea una cuenta gratuita en [Cloudinary](https://cloudinary.com) (no pide tarjeta).
+2. En **Settings → API Keys** copia `Cloud name`, `API Key` y `API Secret`.
+3. Agrégalos a tu `.env` y a Render como `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`.
+4. Prueba `POST /api/v1/admin/cms/media/signature` con el usuario admin: debe devolver una firma.
+
+El **API Secret** nunca sale de la API: el navegador solo recibe la firma, válida por 1 hora.
+
+## 8. Desplegar en Render
 
 1. Sube el repositorio a GitHub, **incluido `package-lock.json`** (Render lo necesita para `npm ci`).
    El `.env` NO se sube; ya está en `.gitignore`.
@@ -210,7 +246,8 @@ Notas:
    - **Instance Type:** Free
 4. En **Environment**, agrega: `NODE_ENV=production`, `DATABASE_URL`, `JWT_ACCESS_SECRET`
    (puedes usar otro distinto al de tu computadora), `ACCESS_TOKEN_TTL=15m`, `REFRESH_TOKEN_TTL_DAYS=30`,
-   `LLM_PROVIDER`, `GEMINI_API_KEY`, `GEMINI_MODEL`
+   `LLM_PROVIDER`, `GEMINI_API_KEY`, `GEMINI_MODEL`, `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`,
+   `CLOUDINARY_API_SECRET` y, cuando la web esté desplegada, `WEB_REVALIDATE_URL` y `REVALIDATE_SECRET`
    y `CORS_ORIGINS` (por ahora `http://localhost:3000`; luego agregas la URL de Vercel separada por coma).
 5. Deploy. Prueba `https://tu-servicio.onrender.com/health`.
 
