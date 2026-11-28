@@ -142,7 +142,7 @@ curl http://localhost:4000/api/v1/auth/me -H "Authorization: Bearer TOKEN"
 | Método | Ruta | Descripción |
 | --- | --- | --- |
 | GET | `/sections` | Todas las secciones con su contenido y su **definición de campos** (para dibujar el formulario) |
-| GET | `/sections/:key` | Una sección (`hero`, `por-que-elegirnos`, `ingresantes`, `niveles`, `beca18`, `talleres`, `horarios`, `informes`, `matricula`, `contacto`, `seo`) |
+| GET | `/sections/:key` | Una sección (`hero`, `ingresantes`, `por-que-elegirnos`, `niveles`, `beca18`, `talleres`, `horarios`, `preguntas-frecuentes`, `informes`, `matricula`, `contacto`, `seo`) |
 | PUT | `/sections/:key` | `{ content: {...} }` — se valida con el esquema de esa sección |
 | PATCH | `/sections/:key` | `{ isVisible }` — mostrar u ocultar |
 | PUT | `/sections/order` | `{ keys: ["hero", "beca18", ...] }` — nuevo orden |

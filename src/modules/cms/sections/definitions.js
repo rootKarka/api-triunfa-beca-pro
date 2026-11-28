@@ -48,6 +48,19 @@ export const SECTION_DEFINITIONS = {
     },
   },
 
+  ingresantes: {
+    label: 'Nuestros ingresantes',
+    description: 'Los ingresantes se administran en Contenido → Ingresantes.',
+    dataSource: 'admittedStudents',
+    fields: { eyebrow, title, subtitle },
+    defaults: {
+      eyebrow: 'Resultados que nos respaldan',
+      title: 'Nuestros ingresantes',
+      subtitle:
+        'Estudiantes que alcanzaron sus metas académicas e ingresaron a prestigiosas universidades con el apoyo de Triunfa Beca.',
+    },
+  },
+
   'por-que-elegirnos': {
     label: '¿Por qué elegirnos?',
     description: 'Tarjetas con los diferenciales de la academia.',
@@ -70,21 +83,8 @@ export const SECTION_DEFINITIONS = {
         { icon: 'book-open-check', title: 'Formación académica', text: 'Refuerzo y preparación adaptada al nivel de cada estudiante.' },
         { icon: 'heart-handshake', title: 'Acompañamiento personalizado', text: 'Orientación para que cada estudiante pueda desarrollar su potencial.' },
         { icon: 'target', title: 'Preparación preuniversitaria', text: 'Fortalece tus conocimientos y prepárate para tu próximo desafío académico.' },
-        { icon: 'trophy', title: 'Orientación Beca 18', text: 'Asesoramiento para estudiantes interesados en postular a Beca 18.' },
+        { icon: 'trophy', title: 'Orientación Beca 18', text: 'Asesoramiento gratuito para estudiantes interesados en postular a Beca 18.' },
       ],
-    },
-  },
-
-  ingresantes: {
-    label: 'Nuestros ingresantes',
-    description: 'Los ingresantes se administran en Contenido → Ingresantes.',
-    dataSource: 'admittedStudents',
-    fields: { eyebrow, title, subtitle },
-    defaults: {
-      eyebrow: 'Resultados que nos respaldan',
-      title: 'Nuestros ingresantes',
-      subtitle:
-        'Estudiantes que alcanzaron sus metas académicas e ingresaron a prestigiosas universidades con el apoyo de Triunfa Beca.',
     },
   },
 
@@ -118,10 +118,10 @@ export const SECTION_DEFINITIONS = {
       image: image('Foto (opcional)'),
     },
     defaults: {
-      badge: 'Programa especial',
+      badge: 'Asesoría gratuita',
       title: '¿Quieres postular a Beca 18?',
       description:
-        'Te acompañamos en el proceso y te brindamos orientación para que puedas conocer mejor los requisitos y oportunidades disponibles.',
+        'Te acompañamos sin costo en todo el proceso y te orientamos para que conozcas los requisitos y oportunidades disponibles.',
       bullets: [
         { text: 'Orientación sobre requisitos y etapas del concurso' },
         { text: 'Preparación académica para el examen' },
@@ -157,6 +157,18 @@ export const SECTION_DEFINITIONS = {
       title: 'Horarios de atención y clases',
       subtitle: 'Turnos de mañana y tarde de lunes a viernes.',
       note: 'Consulta disponibilidad y horarios según el programa académico.',
+    },
+  },
+
+  'preguntas-frecuentes': {
+    label: 'Preguntas frecuentes',
+    description: 'Las preguntas se administran en Contenido → Preguntas frecuentes.',
+    dataSource: 'faqs',
+    fields: { eyebrow, title, subtitle },
+    defaults: {
+      eyebrow: 'Preguntas frecuentes',
+      title: 'Resolvemos tus dudas',
+      subtitle: 'Si no encuentras tu respuesta, escríbenos por WhatsApp o pregúntale a nuestro asistente.',
     },
   },
 
@@ -223,9 +235,9 @@ export const SECTION_DEFINITIONS = {
       ogImage: image('Imagen al compartir (1200×630)'),
     },
     defaults: {
-      metaTitle: 'Triunfa Beca | Academia preuniversitaria en Lima',
+      metaTitle: 'Triunfa Beca | Academia preuniversitaria en Atalaya',
       metaDescription:
-        'Reforzamiento escolar para Inicial, Primaria y Secundaria, preparación preuniversitaria y asesoría para Beca 18. Turnos mañana y tarde.',
+        'Academia en Atalaya, Ucayali: reforzamiento escolar, preparación preuniversitaria y asesoría gratuita para Beca 18.',
     },
   },
 };

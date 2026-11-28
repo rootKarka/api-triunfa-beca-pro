@@ -1,0 +1,15 @@
+URLs de todas las fotos (para usarlas en el panel o en ingresantes):
+   actividad-geometria: https://res.cloudinary.com/sd4tyr0g/image/upload/v1795906210/triunfa-beca/secciones/actividad-geometria.webp
+   alumnos-letrero-academia: https://res.cloudinary.com/sd4tyr0g/image/upload/v1795906210/triunfa-beca/secciones/alumnos-letrero-academia.webp
+   beca18-charla: https://res.cloudinary.com/sd4tyr0g/image/upload/v1795906211/triunfa-beca/secciones/beca18-charla.webp
+   grupo-alumnos-exterior: https://res.cloudinary.com/sd4tyr0g/image/upload/v1795906211/triunfa-beca/secciones/grupo-alumnos-exterior.webp
+   inicial-juegos: https://res.cloudinary.com/sd4tyr0g/image/upload/v1795906212/triunfa-beca/secciones/inicial-juegos.webp
+   portada-aula-primaria: https://res.cloudinary.com/sd4tyr0g/image/upload/v1795906213/triunfa-beca/secciones/portada-aula-primaria.webp
+   portada-aula-secundaria: https://res.cloudinary.com/sd4tyr0g/image/upload/v1795906213/triunfa-beca/secciones/portada-aula-secundaria.webp
+   portada-clase-con-docente: https://res.cloudinary.com/sd4tyr0g/image/upload/v1795906214/triunfa-beca/secciones/portada-clase-con-docente.webp
+   retrato-fondo-amarillo: https://res.cloudinary.com/sd4tyr0g/image/upload/v1795906215/triunfa-beca/ingresantes/retrato-fondo-amarillo.webp
+   retrato-fondo-azul: https://res.cloudinary.com/sd4tyr0g/image/upload/v1795906215/triunfa-beca/ingresantes/retrato-fondo-azul.webp
+   retrato-fondo-rojo: https://res.cloudinary.com/sd4tyr0g/image/upload/v1795906216/triunfa-beca/ingresantes/retrato-fondo-rojo.webp
+   taller-futbol-cancha: https://res.cloudinary.com/sd4tyr0g/image/upload/v1795906216/triunfa-beca/talleres/taller-futbol-cancha.webp
+   taller-futbol-docente: https://res.cloudinary.com/sd4tyr0g/image/upload/v1795906217/triunfa-beca/talleres/taller-futbol-docente.webp
+   taller-manualidades: https://res.cloudinary.com/sd4tyr0g/image/upload/v1795906217/triunfa-beca/talleres/taller-manualidades.webp

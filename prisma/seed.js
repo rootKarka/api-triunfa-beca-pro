@@ -140,7 +140,7 @@ async function seedCatalog() {
   for (const [sortOrder, service] of [
     { slug: 'reforzamiento', name: 'Reforzamiento escolar', description: 'Refuerzo para Inicial, Primaria y Secundaria.' },
     { slug: 'preuniversitario', name: 'Preparación preuniversitaria', description: 'Preparación para exámenes de admisión.' },
-    { slug: 'asesoria-beca18', name: 'Asesoría Beca 18', description: 'Orientación sobre requisitos, etapas y documentos del concurso.' },
+    { slug: 'asesoria-beca18', name: 'Asesoría Beca 18', description: 'Orientación gratuita sobre requisitos, etapas y documentos del concurso.' },
     { slug: 'talleres', name: 'Talleres de sábado', description: 'Ajedrez, manualidades y fútbol.' },
   ].entries()) {
     services[service.slug] = await prisma.service.create({ data: { ...service, sortOrder } });
@@ -522,10 +522,10 @@ async function seedCms() {
     data: [
       { question: '¿Qué niveles atienden?', answer: 'Inicial, Primaria, Secundaria y Preuniversitario. También brindamos asesoría para postular a Beca 18.', sortOrder: 0 },
       { question: '¿Cuáles son los horarios?', answer: 'Turno mañana de 8:00 a. m. a 12:00 p. m. y turno tarde de 3:00 p. m. a 6:00 p. m., de lunes a viernes. Los talleres son los sábados.', sortOrder: 1 },
-      { question: '¿Cómo ayudan con Beca 18?', answer: 'Te orientamos sobre requisitos y etapas del concurso, te preparamos para el examen y te acompañamos en la organización de tus documentos.', sortOrder: 2 },
+      { question: '¿Cómo ayudan con Beca 18?', answer: 'La asesoría es gratuita: te orientamos sobre requisitos y etapas del concurso, te preparamos para el examen y te acompañamos en la organización de tus documentos.', sortOrder: 2 },
       { question: '¿Qué talleres tienen?', answer: 'Ajedrez, manualidades y fútbol, todos los sábados.', sortOrder: 3 },
       { question: '¿Cómo me matriculo?', answer: 'Llena el formulario de pre-matrícula en nuestra web. Nuestro equipo te contactará para confirmar los datos y darte los siguientes pasos.', sortOrder: 4 },
-      { question: '¿Dónde están ubicados?', answer: 'En Nicolás Vela MZ. 77A LT.12, frente al Parque de Pascual Alegre.', sortOrder: 5 },
+      { question: '¿Dónde están ubicados?', answer: 'En la calle Nicolás Vela, por el Parque de Pascual Alegre, en Atalaya (Ucayali).', sortOrder: 5 },
     ],
   });
 
@@ -534,8 +534,9 @@ async function seedCms() {
       { key: 'phone', value: '947 377 284' },
       { key: 'whatsapp', value: '51947377284' },
       { key: 'email', value: 'triunfabeca@gmail.com' },
-      { key: 'address', value: 'Nicolás Vela MZ. 77A LT.12' },
-      { key: 'addressReference', value: 'Frente al Parque de Pascual Alegre' },
+      { key: 'address', value: 'Calle Nicolás Vela' },
+      { key: 'addressReference', value: 'Por el Parque de Pascual Alegre' },
+      { key: 'city', value: 'Atalaya, Ucayali' },
       { key: 'slogan', value: 'Tu esfuerzo de hoy construye tu futuro.' },
     ],
   });

@@ -100,6 +100,7 @@ export const SETTINGS_SCHEMA = z
     email: clearable(z.string().trim().toLowerCase().email('Correo inválido')),
     address: clearable(z.string().trim().max(150)),
     addressReference: clearable(z.string().trim().max(150)),
+    city: clearable(z.string().trim().max(80)),
     slogan: clearable(z.string().trim().max(120)),
     facebookUrl: clearable(httpsUrl),
     instagramUrl: clearable(httpsUrl),

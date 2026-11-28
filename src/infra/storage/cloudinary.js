@@ -36,6 +36,27 @@ export function createUploadSignature(subfolder) {
   };
 }
 
+// Subida desde el servidor (la usa el script de fotos iniciales). Reemplaza si ya existe.
+export async function uploadImageFromServer({ file, fileName, subfolder, publicId }) {
+  const timestamp = Math.floor(Date.now() / 1000);
+  const folder = `${ROOT_FOLDER}/${subfolder}`;
+  const params = { folder, overwrite: 'true', public_id: publicId, timestamp };
+  const form = new FormData();
+  form.append('file', file, fileName);
+  for (const [key, value] of Object.entries(params)) form.append(key, String(value));
+  form.append('api_key', env.CLOUDINARY_API_KEY);
+  form.append('signature', sign(params));
+
+  const response = await fetch(`https://api.cloudinary.com/v1_1/${env.CLOUDINARY_CLOUD_NAME}/image/upload`, {
+    method: 'POST',
+    body: form,
+    signal: AbortSignal.timeout(60_000),
+  });
+  const data = await response.json();
+  if (!response.ok) throw new Error(`Cloudinary rechazó ${fileName}: ${data.error?.message ?? response.status}`);
+  return { url: data.secure_url, publicId: data.public_id };
+}
+
 export async function deleteImage(publicId) {
   const timestamp = Math.floor(Date.now() / 1000);
   const body = new URLSearchParams({

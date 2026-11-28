@@ -1,8 +1,8 @@
 // Prompts de IA en un solo lugar, para ajustarlos sin tocar la lógica.
 // Regla de privacidad: a la IA solo llega el primer nombre. Nunca DNI, celular, correo ni apellidos.
 
-const ACADEMY = 'Triunfa Beca, una academia en Lima (Perú) que ofrece reforzamiento escolar para Inicial, '
-  + 'Primaria y Secundaria, preparación preuniversitaria, asesoría para postular a Beca 18 y talleres los sábados';
+const ACADEMY = 'Triunfa Beca, una academia en Atalaya (Ucayali, Perú) que ofrece reforzamiento escolar para Inicial, '
+  + 'Primaria y Secundaria, preparación preuniversitaria, asesoría gratuita para postular a Beca 18 y talleres los sábados';
 
 export const firstName = (fullName) => fullName.trim().split(/\s+/)[0];
 
@@ -80,7 +80,8 @@ export function academyFacts(content) {
     `- Niveles: ${levels.map((l) => l.name).join(', ')}.`,
     ...shifts.map((s) => `- ${s.name}: ${s.days}, de ${s.startTime} a ${s.endTime}.`),
     workshops.length ? `- Talleres de sábado: ${workshops.map((w) => w.name).join(', ')}.` : null,
-    '- Brindamos asesoría para postular a Beca 18 (requisitos, etapas, preparación y documentos).',
+    '- La asesoría para postular a Beca 18 es GRATUITA (requisitos, etapas, preparación y documentos).',
+    settings.city ? `- Ciudad: ${settings.city}.` : null,
     settings.address ? `- Dirección: ${settings.address}${settings.addressReference ? `, ${settings.addressReference}` : ''}.` : null,
     settings.phone ? `- Teléfono / WhatsApp: ${settings.phone}.` : null,
   ];
