@@ -32,6 +32,17 @@ export const publicFormLimiter = rateLimit({
   message: tooMany('Demasiados envíos desde esta conexión. Intenta más tarde.'),
 });
 
+// Funciones de IA del panel: 30 cada 10 minutos por usuario (protege la cuota gratuita de Gemini).
+export const aiLimiter = rateLimit({
+  windowMs: 10 * 60 * 1000,
+  limit: 30,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  // Se monta después de authenticate, así que siempre hay usuario.
+  keyGenerator: (req) => `user:${req.user?.id ?? 'anon'}`,
+  message: tooMany('Usaste muchas veces la IA en poco tiempo. Espera unos minutos.'),
+});
+
 // Límite general para toda la API: 300 peticiones cada 5 minutos por IP.
 export const globalLimiter = rateLimit({
   windowMs: 5 * 60 * 1000,

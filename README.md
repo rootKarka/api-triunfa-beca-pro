@@ -17,9 +17,16 @@ api/
 │   ├── shared/
 │   │   ├── errors.js        ← errores de negocio (400, 401, 403, 404, 409)
 │   │   └── middlewares/     ← auth, roles, validación, rate limit, manejo de errores
+│   ├── infra/llm/           ← proveedores de IA (Gemini y simulado), patrón Strategy
+│   ├── shared/events.js     ← eventos de dominio (patrón Observer)
 │   ├── modules/
 │   │   ├── auth/            ← login, refresh, logout, me
-│   │   └── cms/             ← contenido público de la web
+│   │   ├── cms/             ← contenido público de la web
+│   │   ├── catalog/         ← validación de niveles, grados, servicios y turnos
+│   │   ├── leads/           ← solicitudes de información + CRM (máquina de estados)
+│   │   ├── pre-enrollments/ ← pre-matrícula y aprobación (transacción)
+│   │   ├── ai/              ← clasificación de leads y borrador de WhatsApp
+│   │   └── users/           ← listado del personal
 │   │       (cada módulo: routes → controller → service → repository + schemas)
 │   ├── app.js               ← arma Express (middlewares + módulos)
 │   └── server.js            ← abre el puerto y apaga de forma ordenada
@@ -49,7 +56,7 @@ Ejecuta todo dentro de la carpeta `api/`:
 ```bash
 # 1. Variables de entorno
 cp .env.example .env
-#    Abre .env y pega la cadena de Neon en DATABASE_URL y en DIRECT_URL (la misma en las dos).
+#    Abre .env y pega la cadena de Neon en DATABASE_URL.
 #    Genera el secreto JWT y pégalo en JWT_ACCESS_SECRET:
 node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"
 
@@ -107,12 +114,57 @@ curl http://localhost:4000/api/v1/auth/me -H "Authorization: Bearer TOKEN"
 | Método | Ruta | Acceso | Descripción |
 | --- | --- | --- | --- |
 | GET | `/health` | Público | Estado de la API y de la base de datos |
-| GET | `/api/v1/public/content` | Público | Niveles, servicios, turnos, talleres, ingresantes, FAQ, contacto |
-| POST | `/api/v1/auth/login` | Público (10 intentos / 15 min) | `{ email, password }` → tokens + perfil |
+| GET | `/api/v1/public/content` | Público | Niveles (con grados), servicios, turnos, talleres, ingresantes, FAQ, contacto |
+| POST | `/api/v1/public/leads` | Público (20 / hora) | Formulario "¿Quieres más información?". Header opcional `Idempotency-Key` |
+| POST | `/api/v1/public/pre-enrollments` | Público (20 / hora) | Formulario "Inicia tu matrícula" (3 pasos) |
+| POST | `/api/v1/auth/login` | Público (10 / 15 min) | `{ email, password }` → tokens + perfil |
 | POST | `/api/v1/auth/refresh` | Público | `{ refreshToken }` → tokens nuevos (el anterior queda inválido) |
 | POST | `/api/v1/auth/logout` | Público | `{ refreshToken }` → cierra esa sesión |
 | POST | `/api/v1/auth/logout-all` | Con token | Cierra todas las sesiones del usuario |
 | GET | `/api/v1/auth/me` | Con token | Perfil del usuario (con alumno o hijos si aplica) |
+| GET | `/api/v1/admin/leads` | ADMIN, ASESOR | Lista con filtros: `status, source, priority, levelId, assignedToId (o none), q, sort (-createdAt, createdAt, priority), page, limit` |
+| POST | `/api/v1/admin/leads` | ADMIN, ASESOR | Registrar una solicitud presencial o de WhatsApp |
+| GET | `/api/v1/admin/leads/:id` | ADMIN, ASESOR | Detalle con historial y `allowedTransitions` (estados a los que puede pasar) |
+| PATCH | `/api/v1/admin/leads/:id/status` | ADMIN, ASESOR | `{ status, note? }` (note obligatoria si es PERDIDO) |
+| PATCH | `/api/v1/admin/leads/:id/assign` | ADMIN, ASESOR | `{ assignedToId }` (o `null` para quitar) |
+| POST | `/api/v1/admin/leads/:id/activities` | ADMIN, ASESOR | `{ type: NOTE \| CALL \| WHATSAPP, note }` |
+| POST | `/api/v1/admin/leads/:id/ai/classify` | ADMIN, ASESOR | Vuelve a clasificar con IA (prioridad, resumen, siguiente acción) |
+| POST | `/api/v1/admin/leads/:id/ai/whatsapp-draft` | ADMIN, ASESOR | Borrador de WhatsApp + link `wa.me` listo para abrir |
+| GET | `/api/v1/admin/pre-enrollments` | ADMIN, ASESOR | Lista (`status, q, page, limit`) con contadores por estado en `meta.counts` |
+| GET | `/api/v1/admin/pre-enrollments/:id` | ADMIN, ASESOR | Detalle |
+| POST | `/api/v1/admin/pre-enrollments/:id/approve` | ADMIN, ASESOR | Crea alumno, apoderado, usuarios y matrícula. Devuelve contraseñas temporales **una sola vez** |
+| POST | `/api/v1/admin/pre-enrollments/:id/reject` | ADMIN, ASESOR | `{ reason }` |
+| GET | `/api/v1/admin/users` | ADMIN, ASESOR | Personal activo (`?role=ASESOR`) para el selector "Asignar a" |
+
+### Ejemplos de cuerpo
+
+`POST /api/v1/public/leads` (los ids salen de `/public/content`):
+
+```json
+{
+  "fullName": "Ana Quispe Ramos",
+  "phone": "987654321",
+  "email": "ana@example.com",
+  "levelId": "<id de un nivel>",
+  "serviceId": "<id de un servicio>",
+  "message": "Quiero postular a San Marcos el próximo año",
+  "consent": true
+}
+```
+
+`POST /api/v1/public/pre-enrollments`:
+
+```json
+{
+  "student": {
+    "firstName": "Lucía", "lastNameFather": "Rojas", "lastNameMother": "Paredes",
+    "dni": "76543210", "birthDate": "2009-04-12", "phone": "912345678", "email": "lucia@example.com"
+  },
+  "academic": { "levelId": "<id>", "gradeId": "<id de un grado de ese nivel>", "serviceId": "<id>", "shiftId": "<id>" },
+  "guardian": { "fullName": "Carmen Paredes Ríos", "dni": "41234567", "phone": "998877665", "email": "carmen@example.com" },
+  "consent": true
+}
+```
 
 **Formato de respuesta:** éxito → `{ "data": ... }`; error → `{ "error": { "code", "message", "details" } }`.
 
@@ -123,7 +175,28 @@ curl http://localhost:4000/api/v1/auth/me -H "Authorization: Bearer TOKEN"
 - Si alguien reutiliza un refresh token viejo (posible robo), la API cierra todas las sesiones de ese usuario.
 - Dónde guardar los tokens: en la web, en cookies `httpOnly` (lo hace Next.js); en iOS, en el Keychain.
 
-## 6. Desplegar en Render
+## 6. Activar la IA (Gemini, capa gratuita)
+
+1. Entra a [Google AI Studio](https://aistudio.google.com), inicia sesión y crea una API key (**Get API key**).
+2. En tu `.env` (y en Render → Environment):
+   ```
+   LLM_PROVIDER=gemini
+   GEMINI_API_KEY=tu-api-key
+   GEMINI_MODEL=gemini-3.5-flash-lite
+   ```
+3. Reinicia la API. En la consola verás: `IA lista con el proveedor "gemini"`.
+4. Prueba: crea un lead desde `POST /public/leads` y, unos segundos después, consulta
+   `GET /admin/leads/:id`: debe tener `aiPriority`, `aiSummary` y `aiNextAction`.
+
+Notas:
+- Con `LLM_PROVIDER=mock` todo funciona igual, con respuestas simuladas. Úsalo para desarrollar y como plan B
+  si Gemini falla el día de la demo (basta cambiar la variable en Render).
+- En la capa gratuita, Google puede usar lo que se le envía para mejorar sus productos. Por eso a la IA
+  solo le llega el primer nombre y el mensaje: nunca DNI, celular, correo ni apellidos.
+- Si se supera la cuota gratuita, la API responde `503 AI_RATE_LIMITED` y el resto del sistema sigue funcionando.
+- El consumo de tokens queda registrado en la tabla `ai_usage`.
+
+## 7. Desplegar en Render
 
 1. Sube el repositorio a GitHub, **incluido `package-lock.json`** (Render lo necesita para `npm ci`).
    El `.env` NO se sube; ya está en `.gitignore`.
@@ -135,8 +208,9 @@ curl http://localhost:4000/api/v1/auth/me -H "Authorization: Bearer TOKEN"
    - **Start Command:** `npm start`
    - **Health Check Path:** `/health`
    - **Instance Type:** Free
-4. En **Environment**, agrega: `NODE_ENV=production`, `DATABASE_URL`, `DIRECT_URL`, `JWT_ACCESS_SECRET`
-   (puedes usar otro distinto al de tu computadora), `ACCESS_TOKEN_TTL=15m`, `REFRESH_TOKEN_TTL_DAYS=30`
+4. En **Environment**, agrega: `NODE_ENV=production`, `DATABASE_URL`, `JWT_ACCESS_SECRET`
+   (puedes usar otro distinto al de tu computadora), `ACCESS_TOKEN_TTL=15m`, `REFRESH_TOKEN_TTL_DAYS=30`,
+   `LLM_PROVIDER`, `GEMINI_API_KEY`, `GEMINI_MODEL`
    y `CORS_ORIGINS` (por ahora `http://localhost:3000`; luego agregas la URL de Vercel separada por coma).
 5. Deploy. Prueba `https://tu-servicio.onrender.com/health`.
 

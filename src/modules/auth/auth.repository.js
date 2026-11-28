@@ -43,7 +43,7 @@ export function createAuthRepository(prisma) {
     findRefreshToken(tokenHash) {
       return prisma.refreshToken.findUnique({
         where: { tokenHash },
-        include: { user: { select: { id: true, role: true, isActive: true } } },
+        include: { user: { select: { id: true, fullName: true, role: true, isActive: true } } },
       });
     },
 

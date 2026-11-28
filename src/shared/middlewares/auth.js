@@ -19,7 +19,7 @@ export function authenticate(req, res, next) {
       algorithms: ['HS256'],
       issuer: JWT_ISSUER,
     });
-    req.user = { id: payload.sub, role: payload.role };
+    req.user = { id: payload.sub, role: payload.role, fullName: payload.name };
     next();
   } catch (error) {
     if (error.name === 'TokenExpiredError') {

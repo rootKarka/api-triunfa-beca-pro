@@ -3,15 +3,31 @@
 import 'dotenv/config';
 import { z } from 'zod';
 
-const envSchema = z.object({
-  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
-  PORT: z.coerce.number().int().positive().default(4000),
-  DATABASE_URL: z.string().min(1, 'DATABASE_URL es obligatoria'),
-  JWT_ACCESS_SECRET: z.string().min(32, 'JWT_ACCESS_SECRET debe tener al menos 32 caracteres'),
-  ACCESS_TOKEN_TTL: z.string().default('15m'),
-  REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().positive().default(30),
-  CORS_ORIGINS: z.string().default('http://localhost:3000'),
-});
+const envSchema = z
+  .object({
+    NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+    PORT: z.coerce.number().int().positive().default(4000),
+    DATABASE_URL: z.string().min(1, 'DATABASE_URL es obligatoria'),
+    JWT_ACCESS_SECRET: z.string().min(32, 'JWT_ACCESS_SECRET debe tener al menos 32 caracteres'),
+    ACCESS_TOKEN_TTL: z.string().default('15m'),
+    REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().positive().default(30),
+    CORS_ORIGINS: z.string().default('http://localhost:3000'),
+
+    // IA: "gemini" usa la API real; "mock" responde con textos simulados (sin internet ni API key).
+    LLM_PROVIDER: z.enum(['gemini', 'mock']).default('mock'),
+    GEMINI_API_KEY: z.string().optional(),
+    GEMINI_MODEL: z.string().default('gemini-3.5-flash-lite'),
+    LLM_TIMEOUT_MS: z.coerce.number().int().positive().default(20000),
+  })
+  .superRefine((value, ctx) => {
+    if (value.LLM_PROVIDER === 'gemini' && !value.GEMINI_API_KEY) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['GEMINI_API_KEY'],
+        message: 'Es obligatoria cuando LLM_PROVIDER=gemini',
+      });
+    }
+  });
 
 const parsed = envSchema.safeParse(process.env);
 

@@ -8,7 +8,7 @@ import { env } from '../../config/env.js';
 import { JWT_ISSUER } from '../../shared/middlewares/auth.js';
 
 export function signAccessToken(user) {
-  return jwt.sign({ role: user.role }, env.JWT_ACCESS_SECRET, {
+  return jwt.sign({ role: user.role, name: user.fullName }, env.JWT_ACCESS_SECRET, {
     subject: user.id,
     issuer: JWT_ISSUER,
     algorithm: 'HS256',

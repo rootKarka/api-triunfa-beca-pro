@@ -11,8 +11,16 @@ import { logger } from './infra/logger.js';
 import { prisma } from './infra/prisma.js';
 import { globalLimiter } from './shared/middlewares/rate-limit.js';
 import { errorHandler, notFoundHandler } from './shared/middlewares/error-handler.js';
+import { authenticate, authorize } from './shared/middlewares/auth.js';
 import { authRouter } from './modules/auth/auth.routes.js';
 import { cmsPublicRouter } from './modules/cms/cms.routes.js';
+import { leadsAdminRouter, leadsPublicRouter } from './modules/leads/leads.routes.js';
+import {
+  preEnrollmentsAdminRouter,
+  preEnrollmentsPublicRouter,
+} from './modules/pre-enrollments/pre-enrollments.routes.js';
+import { usersAdminRouter } from './modules/users/users.routes.js';
+import { registerAiSubscribers } from './modules/ai/index.js';
 
 export function createApp() {
   const app = express();
@@ -59,9 +67,22 @@ export function createApp() {
     res.json({ status: 'ok', time: new Date().toISOString() });
   });
 
-  // Módulos de la API, versión 1.
+  // ── Módulos de la API, versión 1 ──
   app.use('/api/v1/auth', authRouter);
+
+  // Público (web sin login)
   app.use('/api/v1/public', cmsPublicRouter);
+  app.use('/api/v1/public/leads', leadsPublicRouter);
+  app.use('/api/v1/public/pre-enrollments', preEnrollmentsPublicRouter);
+
+  // Panel administrativo: requiere token y rol de personal.
+  const staff = [authenticate, authorize('ADMIN', 'ASESOR')];
+  app.use('/api/v1/admin/leads', ...staff, leadsAdminRouter);
+  app.use('/api/v1/admin/pre-enrollments', ...staff, preEnrollmentsAdminRouter);
+  app.use('/api/v1/admin/users', ...staff, usersAdminRouter);
+
+  // Suscriptores de eventos (ej. la IA clasifica cada lead nuevo).
+  registerAiSubscribers();
 
   app.use(notFoundHandler);
   app.use(errorHandler);
