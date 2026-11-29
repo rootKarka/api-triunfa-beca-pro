@@ -27,6 +27,9 @@ const envSchema = z
     // Aviso a Next.js para regenerar la web cuando cambia el contenido. Opcional hasta desplegar la web.
     WEB_REVALIDATE_URL: z.string().url().optional(),
     REVALIDATE_SECRET: z.string().min(16, 'REVALIDATE_SECRET debe tener al menos 16 caracteres').optional(),
+
+    // Secreto compartido con la web: permite que Next.js reenvíe la IP real del visitante (límites por IP).
+    BFF_SECRET: z.string().min(16, 'BFF_SECRET debe tener al menos 16 caracteres').optional(),
   })
   .superRefine((value, ctx) => {
     if (value.LLM_PROVIDER === 'gemini' && !value.GEMINI_API_KEY) {

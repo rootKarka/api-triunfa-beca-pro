@@ -1,5 +1,9 @@
 // Límites de peticiones para frenar fuerza bruta y abuso de endpoints públicos.
 import rateLimit from 'express-rate-limit';
+import { clientIp } from '../client-ip.js';
+
+// Todos los límites por IP usan la IP real del visitante (aunque la petición llegue desde la web).
+const byClientIp = (req) => clientIp(req);
 
 const tooMany = (message) => ({
   error: { code: 'TOO_MANY_REQUESTS', message },
@@ -7,6 +11,7 @@ const tooMany = (message) => ({
 
 // Login: 10 intentos cada 15 minutos por IP.
 export const loginLimiter = rateLimit({
+  keyGenerator: byClientIp,
   windowMs: 15 * 60 * 1000,
   limit: 10,
   standardHeaders: 'draft-7',
@@ -16,6 +21,7 @@ export const loginLimiter = rateLimit({
 
 // Renovación de sesión: 60 cada 15 minutos por IP (contador separado del login).
 export const refreshLimiter = rateLimit({
+  keyGenerator: byClientIp,
   windowMs: 15 * 60 * 1000,
   limit: 60,
   standardHeaders: 'draft-7',
@@ -25,6 +31,7 @@ export const refreshLimiter = rateLimit({
 
 // Formularios públicos (informes, pre-matrícula): 20 envíos por hora por IP.
 export const publicFormLimiter = rateLimit({
+  keyGenerator: byClientIp,
   windowMs: 60 * 60 * 1000,
   limit: 20,
   standardHeaders: 'draft-7',
@@ -45,6 +52,7 @@ export const aiLimiter = rateLimit({
 
 // Límite general para toda la API: 300 peticiones cada 5 minutos por IP.
 export const globalLimiter = rateLimit({
+  keyGenerator: byClientIp,
   windowMs: 5 * 60 * 1000,
   limit: 300,
   standardHeaders: 'draft-7',
