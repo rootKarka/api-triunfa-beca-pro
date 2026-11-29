@@ -50,6 +50,16 @@ export const aiLimiter = rateLimit({
   message: tooMany('Usaste muchas veces la IA en poco tiempo. Espera unos minutos.'),
 });
 
+// Asistente de la web: 20 mensajes cada 10 minutos por visitante.
+export const chatLimiter = rateLimit({
+  keyGenerator: byClientIp,
+  windowMs: 10 * 60 * 1000,
+  limit: 20,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  message: tooMany('Enviaste muchos mensajes seguidos. Espera unos minutos o escríbenos por WhatsApp.'),
+});
+
 // Límite general para toda la API: 300 peticiones cada 5 minutos por IP.
 export const globalLimiter = rateLimit({
   keyGenerator: byClientIp,

@@ -225,6 +225,34 @@ export const SECTION_DEFINITIONS = {
     },
   },
 
+  asistente: {
+    label: 'Asistente IA (chat)',
+    description: 'Burbuja de chat de la web. Si la ocultas, el asistente se apaga.',
+    kind: 'widget',
+    fields: {
+      title: text('Nombre del asistente', { max: 40 }),
+      welcome: textarea('Mensaje de bienvenida', { max: 300 }),
+      placeholder: text('Texto de ayuda en la caja de mensaje', { max: 60 }),
+      quickReplies: list('Sugerencias iniciales', {
+        itemLabel: 'Sugerencia',
+        max: 4,
+        fields: { text: text('Texto', { max: 30 }) },
+      }),
+    },
+    defaults: {
+      title: 'Asistente Triunfa Beca',
+      welcome:
+        '¡Hola! 👋 Soy el asistente virtual de Triunfa Beca. Puedo contarte sobre niveles, horarios, talleres y la asesoría gratuita para Beca 18. ¿En qué te ayudo?',
+      placeholder: 'Escribe tu pregunta...',
+      quickReplies: [
+        { text: 'Ver horarios' },
+        { text: 'Asesoría Beca 18' },
+        { text: '¿Dónde están?' },
+        { text: 'Quiero matricularme' },
+      ],
+    },
+  },
+
   seo: {
     label: 'SEO y redes sociales',
     description: 'Cómo aparece la web en Google y al compartir el link por WhatsApp o Facebook.',

@@ -54,8 +54,9 @@ export function createLeadsService({ leadsRepository, usersRepository, catalogSe
       return create(input, { source: 'FORMULARIO_WEB', idempotencyKey });
     },
 
-    createFromChatbot(input) {
-      return create({ ...input, consent: true }, { source: 'CHATBOT' });
+    // El visitante confirmó sus datos y aceptó el tratamiento en el chat. Una sola solicitud por conversación.
+    createFromChatbot(input, { sessionId }) {
+      return create(input, { source: 'CHATBOT', idempotencyKey: `chat-${sessionId}` });
     },
 
     createFromAdmin(input) {

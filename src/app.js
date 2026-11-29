@@ -22,6 +22,7 @@ import {
   preEnrollmentsPublicRouter,
 } from './modules/pre-enrollments/pre-enrollments.routes.js';
 import { usersAdminRouter } from './modules/users/users.routes.js';
+import { chatPublicRouter } from './modules/chat/chat.routes.js';
 import { registerAiSubscribers } from './modules/ai/index.js';
 
 export function createApp() {
@@ -76,6 +77,7 @@ export function createApp() {
   app.use('/api/v1/public', cmsPublicRouter);
   app.use('/api/v1/public/leads', leadsPublicRouter);
   app.use('/api/v1/public/pre-enrollments', preEnrollmentsPublicRouter);
+  app.use('/api/v1/public/chat', chatPublicRouter);
 
   // Panel administrativo: requiere token y rol de personal.
   const staff = [authenticate, authorize('ADMIN', 'ASESOR')];

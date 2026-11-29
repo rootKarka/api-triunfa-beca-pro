@@ -36,8 +36,11 @@ export function createCmsService({ cmsRepository }) {
         .filter((s) => s.definition.kind === 'section' && s.isVisible)
         .map((s) => ({ key: s.key, dataSource: s.definition.dataSource, content: s.content }));
       const seo = merged.find((s) => s.key === 'seo')?.content ?? null;
+      // El asistente es un widget: si el admin lo oculta, la web no muestra la burbuja de chat.
+      const assistantRow = merged.find((s) => s.key === 'asistente');
+      const assistant = assistantRow?.isVisible ? assistantRow.content : null;
 
-      return { ...content, settings, sections, seo };
+      return { ...content, settings, sections, seo, assistant };
     },
 
     // ─────────────── Secciones (panel) ───────────────

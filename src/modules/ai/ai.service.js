@@ -3,7 +3,11 @@
 import { z } from 'zod';
 import { AppError, notFound } from '../../shared/errors.js';
 import { LlmError } from '../../infra/llm/llm-provider.js';
+import { extractPhone, redactPersonalData } from './privacy.js';
 import {
+  chatJsonSchema,
+  chatMock,
+  chatSystem,
   classifyLeadJsonSchema,
   classifyLeadMock,
   classifyLeadSystem,
@@ -24,6 +28,22 @@ function parseJson(text) {
   const clean = text.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '');
   return JSON.parse(clean);
 }
+
+const chatOutputSchema = z.object({
+  reply: z.string().trim().min(1),
+  wantsContact: z.boolean().catch(false),
+  name: z.string().catch(''),
+  level: z.string().catch('ninguno'),
+  service: z.string().catch('ninguno'),
+  quickReplies: z.array(z.string()).catch([]),
+});
+
+const CHAT_HISTORY = 10; // mensajes previos que recibe la IA como contexto
+export const CHAT_MAX_MESSAGES = 30; // por conversación (cuida la cuota gratuita)
+
+// La web muestra texto plano: se quitan restos de markdown por si el modelo los usa.
+const plainText = (text) =>
+  text.replace(/\*\*?|__/g, '').replace(/#{1,6}\s+/g, '').replace(/ {2,}/g, ' ').trim().slice(0, 1200);
 
 function toHttpError(error) {
   if (error instanceof LlmError) {
@@ -86,6 +106,74 @@ export function createAiService({ llm, aiRepository, leadsRepository, cmsService
 
       await leadsRepository.saveAiClassification(leadId, classification);
       return classification;
+    },
+
+    // Asistente de la web: responde con los datos del CMS y, si hay interés, sugiere los datos de contacto
+    // para que el visitante los confirme (la IA nunca crea la solicitud por su cuenta).
+    async chatReply({ sessionId, message }) {
+      const content = await cmsService.getPublicContent();
+      if (!content.assistant) throw new AppError(503, 'ASSISTANT_DISABLED', 'El asistente no está disponible en este momento.');
+
+      const session =
+        (sessionId && (await aiRepository.findChatSession(sessionId, 'ASISTENTE_WEB'))) ||
+        (await aiRepository.createChatSession({ feature: 'ASISTENTE_WEB' }));
+
+      if ((await aiRepository.countUserMessages(session.id)) >= CHAT_MAX_MESSAGES) {
+        throw new AppError(429, 'CHAT_LIMIT', 'Esta conversación llegó a su límite. Escríbenos por WhatsApp y te atendemos.');
+      }
+
+      // A la IA solo le llega texto sin celulares, DNI ni correos.
+      const history = await aiRepository.recentMessages(session.id, CHAT_HISTORY);
+      const redactedMessage = redactPersonalData(message);
+      const messages = [
+        ...history.map((m) => ({ role: m.role === 'USER' ? 'user' : 'assistant', content: redactPersonalData(m.content) })),
+        { role: 'user', content: redactedMessage },
+      ];
+
+      const text = await run({
+        feature: 'ASISTENTE_WEB',
+        system: chatSystem(content),
+        messages,
+        jsonSchema: chatJsonSchema(content),
+        temperature: 0.3,
+        maxOutputTokens: 500,
+        mock: () => chatMock(redactedMessage, content),
+      });
+
+      let output;
+      try {
+        output = chatOutputSchema.parse(parseJson(text));
+      } catch (error) {
+        logger.warn({ err: error }, 'Respuesta del asistente con formato inválido');
+        output = { reply: 'Disculpa, no entendí bien. ¿Puedes repetir tu pregunta?', wantsContact: false, name: '', level: 'ninguno', service: 'ninguno', quickReplies: [] };
+      }
+
+      const reply = plainText(output.reply);
+      await aiRepository.saveExchange(session.id, message, reply);
+
+      let suggestedLead = null;
+      if (output.wantsContact) {
+        const previous = await aiRepository.userMessages(session.id);
+        suggestedLead = {
+          fullName: output.name.trim().slice(0, 120),
+          phone: extractPhone(previous) ?? '',
+          levelId: content.levels.find((l) => l.slug === output.level)?.id ?? null,
+          serviceId: content.services.find((s) => s.slug === output.service)?.id ?? null,
+        };
+      }
+
+      return {
+        sessionId: session.id,
+        reply,
+        quickReplies: output.quickReplies.map((q) => q.trim().slice(0, 40)).filter(Boolean).slice(0, 3),
+        suggestedLead,
+      };
+    },
+
+    async chatTranscript(sessionId) {
+      const session = await aiRepository.findChatSession(sessionId, 'ASISTENTE_WEB');
+      if (!session) throw notFound('La conversación no existe');
+      return aiRepository.userMessages(sessionId);
     },
 
     // Mensaje de WhatsApp listo para que la asesora lo revise, edite y envíe.
