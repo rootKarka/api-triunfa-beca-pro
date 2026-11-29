@@ -6,11 +6,11 @@
 //   Panel: la asesora APRUEBA → en una sola transacción se crean alumno, apoderado, sus usuarios
 //        y la matrícula; el lead pasa a MATRICULADO. O RECHAZA con un motivo → el lead pasa a PERDIDO.
 import bcrypt from 'bcryptjs';
-import { randomBytes } from 'node:crypto';
 import { badRequest, conflict, notFound } from '../../shared/errors.js';
 import { DomainEvents, publish } from '../../shared/events.js';
 import { pageMeta, toPrismaPage } from '../../shared/pagination.js';
 import { canTransition } from '../leads/leads.state.js';
+import { temporaryPassword } from '../../shared/passwords.js';
 
 // Ciclo académico según la fecha: enero–julio = "AAAA-I", agosto–diciembre = "AAAA-II".
 export function currentPeriod(date = new Date()) {
@@ -18,9 +18,6 @@ export function currentPeriod(date = new Date()) {
 }
 
 // Contraseña temporal legible, se muestra UNA sola vez a la asesora para que la entregue.
-function temporaryPassword() {
-  return `Tb-${randomBytes(6).toString('base64url')}`;
-}
 
 export function createPreEnrollmentsService({ repository, withTransaction, catalogService }) {
   async function getOrFail(id) {

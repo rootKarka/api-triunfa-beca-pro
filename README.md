@@ -138,6 +138,10 @@ curl http://localhost:4000/api/v1/auth/me -H "Authorization: Bearer TOKEN"
 | POST | `/api/v1/admin/pre-enrollments/:id/approve` | ADMIN, ASESOR | Crea alumno, apoderado, usuarios y matrícula. Devuelve contraseñas temporales **una sola vez** |
 | POST | `/api/v1/admin/pre-enrollments/:id/reject` | ADMIN, ASESOR | `{ reason }` |
 | GET | `/api/v1/admin/users` | ADMIN, ASESOR | Personal activo (`?role=ASESOR`) para el selector "Asignar a" |
+| GET | `/api/v1/admin/staff` | ADMIN | Cuentas del personal (`?role=ASESOR\|DOCENTE\|ADMIN&status=ACTIVO\|INACTIVO`) con último ingreso y solicitudes abiertas |
+| POST | `/api/v1/admin/staff` | ADMIN | `{ fullName, email, role: ASESOR \| DOCENTE }` → devuelve la contraseña temporal **una sola vez** |
+| PATCH | `/api/v1/admin/staff/:id` | ADMIN | `{ fullName?, role?, isActive? }`. Desactivar o cambiar el rol cierra sus sesiones. Las cuentas ADMIN y la propia no se modifican |
+| POST | `/api/v1/admin/staff/:id/reset-password` | ADMIN | Nueva contraseña temporal y cierre de sesiones |
 | GET | `/api/v1/admin/dashboard` | ADMIN, ASESOR | Inicio del panel: resumen (semana vs. anterior, conversión 90 días, pendientes), solicitudes por día (30 d), por nivel, por canal, embudo, alta prioridad y uso de IA del mes |
 | GET | `/api/v1/admin/students` | ADMIN, ASESOR, DOCENTE | `q, levelId, shiftId, status (ACTIVA \| RETIRADA \| FINALIZADA), page, limit`; incluye asistencia de 30 días y último simulacro |
 | GET | `/api/v1/admin/students/:id` | ADMIN, ASESOR, DOCENTE | Ficha: matrícula, apoderados, acceso a la app, asistencia, historial de simulacros y cursos a reforzar |

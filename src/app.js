@@ -28,6 +28,7 @@ import { attendanceRouter } from './modules/attendance/attendance.routes.js';
 import { dashboardRouter } from './modules/dashboard/dashboard.routes.js';
 import { studentsAdminRouter } from './modules/students/students.routes.js';
 import { examsAdminRouter } from './modules/exams/exams.routes.js';
+import { staffRouter } from './modules/users/staff.routes.js';
 import { registerAiSubscribers } from './modules/ai/index.js';
 
 export function createApp() {
@@ -95,6 +96,7 @@ export function createApp() {
   app.use('/api/v1/admin/students', ...academic, studentsAdminRouter);
   app.use('/api/v1/admin/exams', ...academic, examsAdminRouter);
   app.use('/api/v1/admin/cms', authenticate, authorize('ADMIN'), cmsAdminRouter);
+  app.use('/api/v1/admin/staff', authenticate, authorize('ADMIN'), staffRouter);
 
   // App iOS: alumnos y apoderados (cada uno solo ve lo suyo) y registro de asistencia por el personal.
   app.use('/api/v1/me', authenticate, authorize('ALUMNO', 'APODERADO'), meRouter);
