@@ -138,6 +138,17 @@ curl http://localhost:4000/api/v1/auth/me -H "Authorization: Bearer TOKEN"
 | POST | `/api/v1/admin/pre-enrollments/:id/approve` | ADMIN, ASESOR | Crea alumno, apoderado, usuarios y matrícula. Devuelve contraseñas temporales **una sola vez** |
 | POST | `/api/v1/admin/pre-enrollments/:id/reject` | ADMIN, ASESOR | `{ reason }` |
 | GET | `/api/v1/admin/users` | ADMIN, ASESOR | Personal activo (`?role=ASESOR`) para el selector "Asignar a" |
+| GET | `/api/v1/admin/dashboard` | ADMIN, ASESOR | Inicio del panel: resumen (semana vs. anterior, conversión 90 días, pendientes), solicitudes por día (30 d), por nivel, por canal, embudo, alta prioridad y uso de IA del mes |
+| GET | `/api/v1/admin/students` | ADMIN, ASESOR, DOCENTE | `q, levelId, shiftId, status (ACTIVA \| RETIRADA \| FINALIZADA), page, limit`; incluye asistencia de 30 días y último simulacro |
+| GET | `/api/v1/admin/students/:id` | ADMIN, ASESOR, DOCENTE | Ficha: matrícula, apoderados, acceso a la app, asistencia, historial de simulacros y cursos a reforzar |
+| GET | `/api/v1/admin/exams` | ADMIN, ASESOR, DOCENTE | Simulacros (`?levelId=`) con participantes, promedio y mejor puntaje |
+| GET | `/api/v1/admin/exams/templates` | ADMIN, ASESOR, DOCENTE | Cursos sugeridos por nivel |
+| POST | `/api/v1/admin/exams` | ADMIN, ASESOR, DOCENTE | `{ name, date: "AAAA-MM-DD", levelId, maxScore? }` (100 por defecto) |
+| GET | `/api/v1/admin/exams/:id` | ADMIN, ASESOR, DOCENTE | Ranking, plantilla de cursos y alumnos del nivel aún sin resultado |
+| PATCH | `/api/v1/admin/exams/:id` | ADMIN, ASESOR, DOCENTE | Editar; si cambia `maxScore` se reescalan puntajes y ranking |
+| DELETE | `/api/v1/admin/exams/:id` | ADMIN, ASESOR, DOCENTE | Elimina el simulacro y sus resultados |
+| PUT | `/api/v1/admin/exams/:id/results` | ADMIN, ASESOR, DOCENTE | `{ studentId, courses: [{ course, correct, total }] }` registra o corrige; recalcula puesto (empates comparten puesto) |
+| DELETE | `/api/v1/admin/exams/:id/results/:studentId` | ADMIN, ASESOR, DOCENTE | Quita un resultado y recalcula el ranking |
 
 ### App iOS (alumnos y apoderados) — prefijo `/api/v1/me`, con token de ALUMNO o APODERADO
 

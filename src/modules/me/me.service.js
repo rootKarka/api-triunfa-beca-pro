@@ -112,6 +112,27 @@ export function createMeService({ meRepository }) {
     };
   }
 
+  async function buildSummary(student) {
+    const [results, attendance] = await Promise.all([meRepository.examResults(student.id), attendanceFor(student, 30)]);
+    const exams = shapeExams(results);
+    const latest = exams.at(-1) ?? null;
+    const previous = exams.at(-2) ?? null;
+    const averages = courseAverages(results);
+    return {
+      student: shapeStudent(student),
+      attendance: attendance.stats,
+      exams: {
+        count: exams.length,
+        latest,
+        // Variación respecto al simulacro anterior (positivo = mejoró).
+        change: latest && previous ? round(latest.score - previous.score) : null,
+        history: exams.map((e) => ({ examId: e.examId, name: e.name, date: e.date, score: e.score, maxScore: e.maxScore, rank: e.rank })),
+      },
+      weakCourses: averages.slice(0, 3),
+      strongCourses: averages.slice(-2).reverse(),
+    };
+  }
+
   return {
     // Alumno: él mismo. Apoderado: sus hijos.
     async listStudents(user) {
@@ -128,25 +149,14 @@ export function createMeService({ meRepository }) {
 
     // Pantalla de inicio de la app.
     async summary(user, studentId) {
-      const student = await resolveStudent(user, studentId);
-      const [results, attendance] = await Promise.all([meRepository.examResults(studentId), attendanceFor(student, 30)]);
-      const exams = shapeExams(results);
-      const latest = exams.at(-1) ?? null;
-      const previous = exams.at(-2) ?? null;
-      const averages = courseAverages(results);
+      return buildSummary(await resolveStudent(user, studentId));
+    },
 
-      return {
-        student: shapeStudent(student),
-        attendance: attendance.stats,
-        exams: {
-          count: exams.length,
-          latest,
-          // Variación respecto al simulacro anterior (positivo = mejoró).
-          change: latest && previous ? round(latest.score - previous.score) : null,
-        },
-        weakCourses: averages.slice(0, 3),
-        strongCourses: averages.slice(-2).reverse(),
-      };
+    // Misma información para el personal (ficha del alumno en el panel). El control de acceso lo hace la ruta.
+    async staffSummary(studentId) {
+      const student = await meRepository.findStudent(studentId);
+      if (!student) throw notFound('Alumno no encontrado');
+      return buildSummary(student);
     },
 
     async exams(user, studentId) {
