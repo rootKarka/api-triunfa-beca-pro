@@ -5,6 +5,7 @@ import { createLlmProvider } from '../../infra/llm/llm-provider.js';
 import { DomainEvents, subscribe } from '../../shared/events.js';
 import { createLeadsRepository } from '../leads/leads.repository.js';
 import { cmsService } from '../cms/index.js';
+import { meService } from '../me/index.js';
 import { createAiRepository } from './ai.repository.js';
 import { createAiService } from './ai.service.js';
 
@@ -15,6 +16,7 @@ export const aiService = createAiService({
   aiRepository: createAiRepository(prisma),
   leadsRepository: createLeadsRepository(prisma),
   cmsService,
+  meService,
   logger,
 });
 

@@ -32,6 +32,14 @@ export function createAuthRepository(prisma) {
       });
     },
 
+    findUserById(id) {
+      return prisma.user.findUnique({ where: { id } });
+    },
+
+    updatePassword(id, passwordHash) {
+      return prisma.user.update({ where: { id }, data: { passwordHash } });
+    },
+
     updateLastLogin(id) {
       return prisma.user.update({ where: { id }, data: { lastLoginAt: new Date() } });
     },

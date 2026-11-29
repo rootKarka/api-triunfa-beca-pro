@@ -118,6 +118,8 @@ curl http://localhost:4000/api/v1/auth/me -H "Authorization: Bearer TOKEN"
 | GET | `/api/v1/public/content` | Público | Niveles (con grados), servicios, turnos, talleres, ingresantes, FAQ, contacto |
 | POST | `/api/v1/public/leads` | Público (20 / hora) | Formulario "¿Quieres más información?". Header opcional `Idempotency-Key` |
 | POST | `/api/v1/public/pre-enrollments` | Público (20 / hora) | Formulario "Inicia tu matrícula" (3 pasos) |
+| POST | `/api/v1/public/chat` | Público (20 / 10 min) | Asistente IA: `{ sessionId?, message }` → `{ sessionId, reply, quickReplies, suggestedLead }` |
+| POST | `/api/v1/public/chat/lead` | Público | El visitante confirma sus datos en el chat: `{ sessionId, fullName, phone, levelId?, serviceId?, consent }` → solicitud con origen CHATBOT (una por conversación) |
 | POST | `/api/v1/auth/login` | Público (10 / 15 min) | `{ email, password }` → tokens + perfil |
 | POST | `/api/v1/auth/refresh` | Público | `{ refreshToken }` → tokens nuevos (el anterior queda inválido) |
 | POST | `/api/v1/auth/logout` | Público | `{ refreshToken }` → cierra esa sesión |
@@ -137,12 +139,48 @@ curl http://localhost:4000/api/v1/auth/me -H "Authorization: Bearer TOKEN"
 | POST | `/api/v1/admin/pre-enrollments/:id/reject` | ADMIN, ASESOR | `{ reason }` |
 | GET | `/api/v1/admin/users` | ADMIN, ASESOR | Personal activo (`?role=ASESOR`) para el selector "Asignar a" |
 
+### App iOS (alumnos y apoderados) — prefijo `/api/v1/me`, con token de ALUMNO o APODERADO
+
+| Método | Ruta | Descripción |
+| --- | --- | --- |
+| GET | `/students` | Alumno: él mismo. Apoderado: sus hijos (con `relationship`). Cada uno trae su matrícula actual (nivel, grado, turno con horas) |
+| GET | `/students/:studentId/summary` | Inicio de la app: matrícula, asistencia (últimos 30 días: tasa, racha, si ya marcó hoy), último simulacro (puntaje, puesto, participantes, variación) y cursos a reforzar |
+| GET | `/students/:studentId/exams` | Simulacros en orden cronológico con puntaje por curso + promedio por curso (para el gráfico) |
+| GET | `/students/:studentId/attendance?days=30` | Asistencia día por día (7 a 120 días) + estadísticas |
+| POST | `/attendance/qr-token` | (Solo alumno) `{ token, expiresAt, ttlSeconds: 30 }`. La app muestra el token como QR y pide uno nuevo cada ~25 s |
+| GET | `/tutor` | (Solo alumno) Conversación previa, cursos a reforzar y mensajes que le quedan hoy (40 por día) |
+| POST | `/tutor` | (Solo alumno) `{ sessionId?, message }` → `{ sessionId, reply, remainingToday }`. La respuesta puede traer **negritas** en markdown |
+
+Un alumno solo puede ver su propio `studentId` y un apoderado solo el de sus hijos: cualquier otro → `403`.
+
+### Asistencia — prefijo `/api/v1/attendance`, con token de DOCENTE o ADMIN
+
+| Método | Ruta | Descripción |
+| --- | --- | --- |
+| POST | `/scan` | `{ token }` (el texto del QR) → registra la asistencia de hoy. Responde `REGISTRADA` o `YA_REGISTRADA` con el nombre, nivel y grado del alumno |
+| POST | `/manual` | `{ studentId }` → plan B sin cámara (ej. el simulador de iOS) |
+
+"Hoy" se calcula en hora de Perú (America/Lima), no en la hora del servidor.
+
+### Cuenta
+
+| Método | Ruta | Descripción |
+| --- | --- | --- |
+| POST | `/api/v1/auth/change-password` | (Con token) `{ currentPassword, newPassword }` → tokens nuevos. Mínimo 8 caracteres con letra y número. Cierra las demás sesiones |
+
+**Flujo recomendado en la app iOS:**
+1. `POST /auth/login` → guarda `accessToken` y `refreshToken` en el Keychain. `user.role` dice si es ALUMNO o APODERADO.
+2. `GET /me/students` → si hay más de uno (apoderado), muestra un selector de hijo.
+3. Inicio: `GET /me/students/:id/summary`. Simulacros: `/exams`. Asistencia: `/attendance`.
+4. Carnet (alumno): `POST /me/attendance/qr-token` al abrir la pantalla y cada 25 s mientras esté visible.
+5. Si una petición responde `401` con `code: "TOKEN_EXPIRED"` → `POST /auth/refresh`, guarda los tokens nuevos y reintenta una vez.
+
 ### Contenido de la web (CMS) — solo ADMIN, prefijo `/api/v1/admin/cms`
 
 | Método | Ruta | Descripción |
 | --- | --- | --- |
 | GET | `/sections` | Todas las secciones con su contenido y su **definición de campos** (para dibujar el formulario) |
-| GET | `/sections/:key` | Una sección (`hero`, `ingresantes`, `por-que-elegirnos`, `niveles`, `beca18`, `talleres`, `horarios`, `preguntas-frecuentes`, `informes`, `matricula`, `contacto`, `seo`) |
+| GET | `/sections/:key` | Una sección (`hero`, `ingresantes`, `por-que-elegirnos`, `niveles`, `beca18`, `talleres`, `horarios`, `preguntas-frecuentes`, `informes`, `matricula`, `contacto`, `asistente`, `seo`). Ocultar `asistente` apaga el chat de la web |
 | PUT | `/sections/:key` | `{ content: {...} }` — se valida con el esquema de esa sección |
 | PATCH | `/sections/:key` | `{ isVisible }` — mostrar u ocultar |
 | PUT | `/sections/order` | `{ keys: ["hero", "beca18", ...] }` — nuevo orden |
@@ -223,6 +261,13 @@ Notas:
 - Si se supera la cuota gratuita, la API responde `503 AI_RATE_LIMITED` y el resto del sistema sigue funcionando.
 - El consumo de tokens queda registrado en la tabla `ai_usage`.
 
+**Asistente de la web (`POST /public/chat`):**
+- Responde solo con los datos del CMS (niveles, turnos, talleres, FAQ, contacto). Si no sabe algo, ofrece contacto.
+- Antes de enviar a Gemini se reemplazan celulares, DNI y correos por `[celular]`, `[número]`, `[correo]`.
+  El celular lo extrae nuestra API (`ai/privacy.js`), no la IA.
+- La IA nunca crea solicitudes: devuelve `suggestedLead` y el visitante confirma y acepta la política en la web.
+- Límites: 20 mensajes cada 10 min por visitante y 30 por conversación. Conversaciones en `chat_sessions` y `chat_messages`.
+
 ## 7. Fotos con Cloudinary
 
 1. Crea una cuenta gratuita en [Cloudinary](https://cloudinary.com) (no pide tarjeta).
@@ -247,7 +292,7 @@ El **API Secret** nunca sale de la API: el navegador solo recibe la firma, váli
 4. En **Environment**, agrega: `NODE_ENV=production`, `DATABASE_URL`, `JWT_ACCESS_SECRET`
    (puedes usar otro distinto al de tu computadora), `ACCESS_TOKEN_TTL=15m`, `REFRESH_TOKEN_TTL_DAYS=30`,
    `LLM_PROVIDER`, `GEMINI_API_KEY`, `GEMINI_MODEL`, `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`,
-   `CLOUDINARY_API_SECRET` y, cuando la web esté desplegada, `WEB_REVALIDATE_URL` y `REVALIDATE_SECRET`
+   `CLOUDINARY_API_SECRET` y, cuando la web esté desplegada, `WEB_REVALIDATE_URL`, `REVALIDATE_SECRET` y `BFF_SECRET`
    y `CORS_ORIGINS` (por ahora `http://localhost:3000`; luego agregas la URL de Vercel separada por coma).
 5. Deploy. Prueba `https://tu-servicio.onrender.com/health`.
 

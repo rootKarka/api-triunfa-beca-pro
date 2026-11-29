@@ -23,6 +23,8 @@ import {
 } from './modules/pre-enrollments/pre-enrollments.routes.js';
 import { usersAdminRouter } from './modules/users/users.routes.js';
 import { chatPublicRouter } from './modules/chat/chat.routes.js';
+import { meRouter } from './modules/me/me.routes.js';
+import { attendanceRouter } from './modules/attendance/attendance.routes.js';
 import { registerAiSubscribers } from './modules/ai/index.js';
 
 export function createApp() {
@@ -85,6 +87,10 @@ export function createApp() {
   app.use('/api/v1/admin/pre-enrollments', ...staff, preEnrollmentsAdminRouter);
   app.use('/api/v1/admin/users', ...staff, usersAdminRouter);
   app.use('/api/v1/admin/cms', authenticate, authorize('ADMIN'), cmsAdminRouter);
+
+  // App iOS: alumnos y apoderados (cada uno solo ve lo suyo) y registro de asistencia por el personal.
+  app.use('/api/v1/me', authenticate, authorize('ALUMNO', 'APODERADO'), meRouter);
+  app.use('/api/v1/attendance', authenticate, authorize('DOCENTE', 'ADMIN'), attendanceRouter);
 
   // Suscriptores de eventos: la IA clasifica cada lead nuevo; la web se regenera al cambiar el contenido.
   registerAiSubscribers();

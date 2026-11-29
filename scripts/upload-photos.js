@@ -19,6 +19,12 @@ const HERO = [
 ];
 const BECA18 = ['beca18-charla', 'Charla informativa sobre Beca 18 con estudiantes'];
 const WORKSHOPS = { Manualidades: 'taller-manualidades', 'Fútbol': 'taller-futbol-cancha' };
+// Retratos → ingresantes de ejemplo del seed (por nombre).
+const ADMITTED = {
+  'Luis Ríos Mozombite': 'retrato-fondo-rojo',
+  'Jhon Pérez Shuña': 'retrato-fondo-azul',
+  'Kevin Cárdenas Vela': 'retrato-fondo-amarillo',
+};
 
 const folderFor = (name) =>
   name.startsWith('retrato') ? 'ingresantes' : name.startsWith('taller') ? 'talleres' : 'secciones';
@@ -85,6 +91,13 @@ async function main() {
         data: { imageUrl: uploaded[photo].url },
       });
       console.log(`🖼  Taller ${workshopName}: ${count ? 'foto asignada' : 'no existe en la base, se omitió'}`);
+    }
+
+    // Ingresantes
+    for (const [fullName, photo] of Object.entries(ADMITTED)) {
+      if (!uploaded[photo]) continue;
+      const { count } = await prisma.admittedStudent.updateMany({ where: { fullName }, data: { photoUrl: uploaded[photo].url } });
+      console.log(`🖼  Ingresante ${fullName}: ${count ? 'foto asignada' : 'no existe en la base, se omitió'}`);
     }
   } finally {
     await prisma.$disconnect();

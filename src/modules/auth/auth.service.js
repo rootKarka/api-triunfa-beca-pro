@@ -70,6 +70,18 @@ export function createAuthService({ authRepository, tokens }) {
       };
     },
 
+    // Cambia la contraseña y cierra todas las demás sesiones (por si alguien más conocía la anterior).
+    async changePassword(userId, { currentPassword, newPassword }) {
+      const user = await authRepository.findUserById(userId);
+      if (!user || !user.isActive) throw unauthorized();
+      if (!(await bcrypt.compare(currentPassword, user.passwordHash))) {
+        throw unauthorized('La contraseña actual no es correcta');
+      }
+      await authRepository.updatePassword(userId, await bcrypt.hash(newPassword, 10));
+      await authRepository.revokeAllForUser(userId);
+      return issueSession(user); // tokens nuevos para el dispositivo desde el que se cambió
+    },
+
     async logout({ refreshToken }) {
       await authRepository.revokeRefreshToken(tokens.hashToken(refreshToken));
     },

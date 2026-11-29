@@ -508,13 +508,15 @@ async function seedCms() {
     ],
   });
 
-  // Ingresantes FICTICIOS para la demo. Reemplazar por los reales desde el panel.
+  // ⚠️ Nombres, carreras y frases DE EJEMPLO para la demo. Las fotos (retratos) son de ingresantes reales:
+  // reemplazar estos datos por los verdaderos desde el panel antes de usar la web públicamente.
+  // Las fotos las asigna `npm run photos:upload` según el campo "photoKey" de abajo.
   await prisma.admittedStudent.createMany({
     data: [
-      { fullName: 'Ana Lucía Torres', university: 'UNMSM', career: 'Medicina Humana', year: 2026, quote: 'Los simulacros semanales me dieron confianza para el examen.', sortOrder: 0 },
-      { fullName: 'Kevin Huamán Ríos', university: 'UNI', career: 'Ingeniería de Sistemas', year: 2026, quote: 'Aquí aprendí a organizar mi tiempo y a no rendirme.', sortOrder: 1 },
-      { fullName: 'Fiorella Quispe Salas', university: 'UNFV', career: 'Derecho', year: 2025, quote: 'Gracias a la asesoría de Beca 18 hoy estudio lo que quería.', sortOrder: 2 },
-      { fullName: 'Bruno Castillo Paz', university: 'UNMSM', career: 'Ingeniería Industrial', year: 2025, quote: 'Los profesores siempre tenían tiempo para resolver mis dudas.', sortOrder: 3 },
+      { fullName: 'Luis Ríos Mozombite', university: 'UPC', career: 'Arquitectura', year: 2026, quote: 'Los simulacros semanales me dieron confianza para el examen.', sortOrder: 0 },
+      { fullName: 'Jhon Pérez Shuña', university: 'UPC', career: 'Derecho', year: 2026, quote: 'Aquí aprendí a organizar mi tiempo y a no rendirme.', sortOrder: 1 },
+      { fullName: 'Kevin Cárdenas Vela', university: 'UCSS', career: 'Ingeniería Agraria', year: 2025, quote: 'Gracias a la asesoría de Beca 18 hoy estudio lo que quería.', sortOrder: 2 },
+      { fullName: 'María Huamán Torres', university: 'Universidad Continental', career: 'Ingeniería Civil', year: 2025, quote: 'Los profesores siempre tenían tiempo para resolver mis dudas.', sortOrder: 3 },
     ],
   });
 

@@ -9,7 +9,7 @@ import { createAuthRepository } from './auth.repository.js';
 import { createAuthService } from './auth.service.js';
 import { createAuthController } from './auth.controller.js';
 import * as tokens from './token.service.js';
-import { loginSchema, refreshSchema } from './auth.schemas.js';
+import { changePasswordSchema, loginSchema, refreshSchema } from './auth.schemas.js';
 
 const authService = createAuthService({
   authRepository: createAuthRepository(prisma),
@@ -30,6 +30,9 @@ authRouter.post('/logout', validate({ body: refreshSchema }), controller.logout)
 
 // POST /api/v1/auth/logout-all   (con token)               → cierra todas las sesiones
 authRouter.post('/logout-all', authenticate, controller.logoutAll);
+
+// POST /api/v1/auth/change-password  (con token) { currentPassword, newPassword } → tokens nuevos
+authRouter.post('/change-password', authenticate, loginLimiter, validate({ body: changePasswordSchema }), controller.changePassword);
 
 // GET  /api/v1/auth/me           (con token)               → perfil del usuario
 authRouter.get('/me', authenticate, controller.me);

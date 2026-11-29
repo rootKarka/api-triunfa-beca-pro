@@ -26,6 +26,20 @@ export function createAiRepository(prisma) {
       return rows.reverse();
     },
 
+    findLatestUserSession(userId, feature) {
+      return prisma.chatSession.findFirst({
+        where: { userId, feature },
+        orderBy: { createdAt: 'desc' },
+        select: { id: true, userId: true },
+      });
+    },
+
+    countUserMessagesSince(userId, feature, since) {
+      return prisma.chatMessage.count({
+        where: { role: 'USER', createdAt: { gte: since }, session: { userId, feature } },
+      });
+    },
+
     countUserMessages(sessionId) {
       return prisma.chatMessage.count({ where: { sessionId, role: 'USER' } });
     },

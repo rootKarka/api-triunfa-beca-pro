@@ -4,10 +4,13 @@ import { z } from 'zod';
 import { AppError, notFound } from '../../shared/errors.js';
 import { LlmError } from '../../infra/llm/llm-provider.js';
 import { extractPhone, redactPersonalData } from './privacy.js';
+import { todayInPeru } from '../../shared/dates.js';
 import {
   chatJsonSchema,
   chatMock,
   chatSystem,
+  tutorMock,
+  tutorSystem,
   classifyLeadJsonSchema,
   classifyLeadMock,
   classifyLeadSystem,
@@ -40,6 +43,11 @@ const chatOutputSchema = z.object({
 
 const CHAT_HISTORY = 10; // mensajes previos que recibe la IA como contexto
 export const CHAT_MAX_MESSAGES = 30; // por conversación (cuida la cuota gratuita)
+export const TUTOR_DAILY_LIMIT = 40; // mensajes por alumno por día
+const TUTOR_HISTORY = 12;
+
+// Inicio del día de hoy en Perú, como instante UTC (Perú es UTC−5 todo el año, sin horario de verano).
+const startOfTodayInPeru = () => new Date(`${todayInPeru()}T05:00:00.000Z`);
 
 // La web muestra texto plano: se quitan restos de markdown por si el modelo los usa.
 const plainText = (text) =>
@@ -57,7 +65,7 @@ function toHttpError(error) {
   return error;
 }
 
-export function createAiService({ llm, aiRepository, leadsRepository, cmsService, logger }) {
+export function createAiService({ llm, aiRepository, leadsRepository, cmsService, meService, logger }) {
   async function run({ feature, userId, ...params }) {
     try {
       const result = await llm.complete(params);
@@ -174,6 +182,60 @@ export function createAiService({ llm, aiRepository, leadsRepository, cmsService
       const session = await aiRepository.findChatSession(sessionId, 'ASISTENTE_WEB');
       if (!session) throw notFound('La conversación no existe');
       return aiRepository.userMessages(sessionId);
+    },
+
+    // ── Tutor de la app ──
+    // Estado para abrir la pantalla: conversación previa, cursos a reforzar y mensajes que le quedan hoy.
+    async tutorState(user) {
+      const { weakCourses } = await meService.weakCoursesOfUser(user.id);
+      const session = await aiRepository.findLatestUserSession(user.id, 'TUTOR');
+      const used = await aiRepository.countUserMessagesSince(user.id, 'TUTOR', startOfTodayInPeru());
+      const messages = session ? await aiRepository.recentMessages(session.id, 40) : [];
+      return {
+        sessionId: session?.id ?? null,
+        messages: messages.map((m) => ({ role: m.role === 'USER' ? 'user' : 'assistant', content: m.content })),
+        weakCourses,
+        remainingToday: Math.max(0, TUTOR_DAILY_LIMIT - used),
+      };
+    },
+
+    async tutorReply(user, { sessionId, message }) {
+      const { student, weakCourses } = await meService.weakCoursesOfUser(user.id);
+
+      const used = await aiRepository.countUserMessagesSince(user.id, 'TUTOR', startOfTodayInPeru());
+      if (used >= TUTOR_DAILY_LIMIT) {
+        throw new AppError(429, 'TUTOR_DAILY_LIMIT', `Llegaste a tus ${TUTOR_DAILY_LIMIT} mensajes de hoy. ¡Mañana seguimos practicando!`);
+      }
+
+      // Solo se continúa una conversación propia; si no, se usa la última o se crea una nueva.
+      let session = sessionId ? await aiRepository.findChatSession(sessionId, 'TUTOR') : null;
+      if (session && session.userId !== user.id) session = null;
+      session ??= (await aiRepository.findLatestUserSession(user.id, 'TUTOR')) ??
+        (await aiRepository.createChatSession({ feature: 'TUTOR', userId: user.id }));
+
+      const history = await aiRepository.recentMessages(session.id, TUTOR_HISTORY);
+      const enrollment = student.enrollments?.[0];
+      const reply = await run({
+        feature: 'TUTOR',
+        userId: user.id,
+        system: tutorSystem({
+          firstName: student.firstName,
+          level: enrollment?.level?.name,
+          grade: enrollment?.grade?.name,
+          weakCourses,
+        }),
+        messages: [
+          ...history.map((m) => ({ role: m.role === 'USER' ? 'user' : 'assistant', content: redactPersonalData(m.content) })),
+          { role: 'user', content: redactPersonalData(message) },
+        ],
+        temperature: 0.5,
+        maxOutputTokens: 700,
+        mock: () => tutorMock(message, weakCourses),
+      });
+
+      const clean = reply.trim().slice(0, 2500);
+      await aiRepository.saveExchange(session.id, message, clean);
+      return { sessionId: session.id, reply: clean, remainingToday: Math.max(0, TUTOR_DAILY_LIMIT - used - 1) };
     },
 
     // Mensaje de WhatsApp listo para que la asesora lo revise, edite y envíe.

@@ -21,6 +21,11 @@ export function createAuthController(authService) {
       res.status(204).end();
     },
 
+    async changePassword(req, res) {
+      const session = await authService.changePassword(req.user.id, req.valid.body);
+      res.json({ data: { ...session, message: 'Contraseña actualizada. Cerramos tus otras sesiones.' } });
+    },
+
     async me(req, res) {
       const profile = await authService.me(req.user.id);
       res.json({ data: profile });
