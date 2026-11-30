@@ -239,7 +239,7 @@ async function seedStudents({ levels, services, shifts }, users) {
       },
     });
 
-    await prisma.enrollment.create({
+    const enrollment = await prisma.enrollment.create({
       data: {
         studentId: student.id,
         levelId: level.id,
@@ -250,7 +250,7 @@ async function seedStudents({ levels, services, shifts }, users) {
       },
     });
 
-    students.push({ ...student, levelSlug, isDemo });
+    students.push({ ...student, levelSlug, isDemo, enrollment, guardian });
   }
   return students;
 }
@@ -389,12 +389,12 @@ async function seedLeads({ levels, services }, users) {
     },
   };
 
+  // PRE_MATRICULADO y MATRICULADO NO se crean aquí: los pone el sistema junto con su
+  // pre-matrícula (ver seedPreEnrollments), igual que en la app real.
   const statusPlan = [
     ...Array(7).fill('NUEVO'),
     ...Array(5).fill('CONTACTADO'),
     ...Array(5).fill('INTERESADO'),
-    ...Array(3).fill('PRE_MATRICULADO'),
-    ...Array(3).fill('MATRICULADO'),
     ...Array(2).fill('PERDIDO'),
   ];
   const sources = ['FORMULARIO_WEB', 'FORMULARIO_WEB', 'CHATBOT', 'CHATBOT', 'WHATSAPP', 'PRESENCIAL'];
@@ -454,43 +454,105 @@ async function seedLeads({ levels, services }, users) {
   }
 }
 
-async function seedPreEnrollments({ levels, services, shifts }) {
-  const data = [
-    ['Mariana', 'Rojas', 'Salazar', 'preuniversitario', 'preuniversitario', 'tarde', 'PENDIENTE'],
-    ['Thiago', 'Quispe', 'Ccori', 'secundaria', 'reforzamiento', 'manana', 'PENDIENTE'],
-    ['Abigail', 'Torres', 'Mendoza', 'primaria', 'reforzamiento', 'tarde', 'PENDIENTE'],
-    ['Renato', 'Chávez', 'Paredes', 'preuniversitario', 'preuniversitario', 'manana', 'PENDIENTE'],
-    ['Kiara', 'Espinoza', 'Vargas', 'inicial', 'reforzamiento', 'manana', 'PENDIENTE'],
-    ['Piero', 'Gutiérrez', 'Huamán', 'secundaria', 'asesoria-beca18', 'tarde', 'PENDIENTE'],
-    ['Nicole', 'Ramírez', 'Castillo', 'primaria', 'reforzamiento', 'tarde', 'RECHAZADA'],
-  ];
-  const birthYear = { preuniversitario: 2008, secundaria: 2011, primaria: 2016, inicial: 2021 };
+// Solicitud + su historial de estados (cada paso como actividad, como lo registra la API).
+async function createLeadWithHistory(data, { steps, userId, createdAt, notes = {} }) {
+  const lead = await prisma.lead.create({ data: { ...data, consentAt: createdAt, createdAt } });
+  let previous = 'NUEVO';
+  for (const [index, step] of steps.entries()) {
+    await prisma.leadActivity.create({
+      data: {
+        leadId: lead.id, userId, type: 'STATUS_CHANGE', fromStatus: previous, toStatus: step,
+        note: notes[step] ?? null, createdAt: new Date(createdAt.getTime() + (index + 1) * 3600000),
+      },
+    });
+    previous = step;
+  }
+  return lead;
+}
 
-  for (const [i, [first, father, mother, levelSlug, serviceSlug, shiftSlug, status]] of data.entries()) {
+// Cada pre-matrícula tiene su solicitud, y cada estado de la solicitud tiene datos que lo respaldan:
+// - PENDIENTE  → solicitud PRE_MATRICULADO
+// - RECHAZADA  → solicitud PERDIDO (con el motivo)
+// - APROBADA   → solicitud MATRICULADO + alumno con matrícula real
+async function seedPreEnrollments({ levels, services, shifts }, users, students) {
+  const pending = [
+    ['Mariana', 'Rojas', 'Salazar', 'preuniversitario', 'preuniversitario', 'tarde', 'FORMULARIO_WEB'],
+    ['Thiago', 'Quispe', 'Ccori', 'secundaria', 'reforzamiento', 'manana', 'FORMULARIO_WEB'],
+    ['Abigail', 'Torres', 'Mendoza', 'primaria', 'reforzamiento', 'tarde', 'WHATSAPP'],
+    ['Renato', 'Chávez', 'Paredes', 'preuniversitario', 'preuniversitario', 'manana', 'FORMULARIO_WEB'],
+    ['Kiara', 'Espinoza', 'Vargas', 'inicial', 'reforzamiento', 'manana', 'PRESENCIAL'],
+    ['Piero', 'Gutiérrez', 'Huamán', 'secundaria', 'asesoria-beca18', 'tarde', 'CHATBOT'],
+  ];
+  const rejected = ['Nicole', 'Ramírez', 'Castillo', 'primaria', 'reforzamiento', 'tarde', 'FORMULARIO_WEB'];
+  const birthYear = { preuniversitario: 2008, secundaria: 2011, primaria: 2016, inicial: 2021 };
+  const rejectionReason = 'Solicitud duplicada: la familia ya se matriculó presencialmente.';
+
+  const rows = [...pending.map((r) => [...r, 'PENDIENTE']), [...rejected, 'RECHAZADA']];
+  for (const [i, [first, father, mother, levelSlug, serviceSlug, shiftSlug, source, status]] of rows.entries()) {
     const level = levels[levelSlug];
     const createdAt = daysAgo(i + 1);
+    const guardianName = `${pick(GUARDIAN_NAMES)} ${father} ${pick(LAST_NAMES)}`;
+    const guardianPhone = phone();
+    const guardianEmail = `familia.${slugify(father)}@example.com`;
+    const assignee = i % 2 === 0 ? users.asesora : users.asesor2;
+
+    const lead = await createLeadWithHistory(
+      {
+        fullName: guardianName, phone: guardianPhone, email: guardianEmail,
+        message: source === 'FORMULARIO_WEB' ? `Pre-matrícula web para ${first} ${father}.` : `Quiere matricular a ${first} en ${level.name}.`,
+        levelId: level.id, serviceId: services[serviceSlug].id, source,
+        status: status === 'RECHAZADA' ? 'PERDIDO' : 'PRE_MATRICULADO',
+        assignedToId: assignee.id,
+      },
+      {
+        steps: status === 'RECHAZADA' ? ['PRE_MATRICULADO', 'PERDIDO'] : source === 'FORMULARIO_WEB' ? ['PRE_MATRICULADO'] : ['CONTACTADO', 'PRE_MATRICULADO'],
+        userId: assignee.id, createdAt,
+        notes: { PRE_MATRICULADO: source === 'FORMULARIO_WEB' ? 'Envió la pre-matrícula desde la web.' : 'Pre-matrícula registrada en el panel.', PERDIDO: `Pre-matrícula rechazada: ${rejectionReason}` },
+      },
+    );
+
     await prisma.preEnrollment.create({
       data: {
-        status,
-        studentFirstName: first,
-        studentLastNameFather: father,
-        studentLastNameMother: mother,
+        status, leadId: lead.id,
+        studentFirstName: first, studentLastNameFather: father, studentLastNameMother: mother,
         studentDni: String(75000000 + i * 523),
         studentBirthDate: dateOnly(`${birthYear[levelSlug]}-0${1 + i}-10`),
-        studentPhone: phone(),
-        studentEmail: `${slugify(first)}.${slugify(father)}@example.com`,
-        levelId: level.id,
-        gradeId: pick(level.grades).id,
-        serviceId: services[serviceSlug].id,
-        shiftId: shifts[shiftSlug].id,
-        guardianFullName: `${pick(GUARDIAN_NAMES)} ${father} ${pick(LAST_NAMES)}`,
-        guardianDni: String(43000000 + i * 617),
-        guardianPhone: phone(),
-        guardianEmail: `familia.${slugify(father)}@example.com`,
+        studentPhone: phone(), studentEmail: `${slugify(first)}.${slugify(father)}@example.com`,
+        levelId: level.id, gradeId: pick(level.grades).id, serviceId: services[serviceSlug].id, shiftId: shifts[shiftSlug].id,
+        guardianFullName: guardianName, guardianDni: String(43000000 + i * 617), guardianPhone, guardianEmail,
         consentAt: createdAt,
-        rejectionReason: status === 'RECHAZADA' ? 'Solicitud duplicada: la familia ya se matriculó presencialmente.' : null,
+        rejectionReason: status === 'RECHAZADA' ? rejectionReason : null,
+        reviewedById: status === 'RECHAZADA' ? users.admin.id : null,
         reviewedAt: status === 'RECHAZADA' ? new Date() : null,
         createdAt,
+      },
+    });
+  }
+
+  // Aprobadas: 3 alumnos ya matriculados llegaron por una solicitud (alimenta la tasa de conversión).
+  const approved = students.filter((s) => !s.isDemo && s.firstName !== 'Valeria').slice(2, 5);
+  for (const [i, student] of approved.entries()) {
+    const createdAt = daysAgo(20 + i * 3);
+    const e = student.enrollment;
+    const lead = await createLeadWithHistory(
+      {
+        fullName: student.guardian.fullName, dni: student.guardian.dni, phone: student.guardian.phone, email: student.guardian.email,
+        message: `Información para matricular a ${student.firstName}.`, levelId: e.levelId, serviceId: e.serviceId,
+        source: pick(['FORMULARIO_WEB', 'WHATSAPP', 'PRESENCIAL']), status: 'MATRICULADO', assignedToId: users.asesora.id,
+      },
+      {
+        steps: ['CONTACTADO', 'INTERESADO', 'PRE_MATRICULADO', 'MATRICULADO'], userId: users.asesora.id, createdAt,
+        notes: { MATRICULADO: `Matriculado en el ciclo ${e.period}.` },
+      },
+    );
+    await prisma.preEnrollment.create({
+      data: {
+        status: 'APROBADA', leadId: lead.id, enrollmentId: e.id,
+        studentFirstName: student.firstName, studentLastNameFather: student.lastNameFather, studentLastNameMother: student.lastNameMother,
+        studentDni: student.dni, studentBirthDate: student.birthDate, studentPhone: student.phone, studentEmail: student.email,
+        levelId: e.levelId, gradeId: e.gradeId, serviceId: e.serviceId, shiftId: e.shiftId,
+        guardianFullName: student.guardian.fullName, guardianDni: student.guardian.dni, guardianPhone: student.guardian.phone, guardianEmail: student.guardian.email,
+        consentAt: createdAt, reviewedById: users.asesora.id, reviewedAt: new Date(createdAt.getTime() + 4 * 3600000), createdAt,
       },
     });
   }
@@ -568,7 +630,7 @@ async function main() {
   await seedLeads(catalog, users);
 
   console.log('🧾 Pre-matrículas...');
-  await seedPreEnrollments(catalog);
+  await seedPreEnrollments(catalog, users, students);
 
   console.log('🌐 Contenido de la web...');
   await seedCms();
