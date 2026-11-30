@@ -21,3 +21,17 @@ export function canTransition(from, to) {
 export function allowedTransitions(from) {
   return LEAD_STATUSES.filter((to) => canTransition(from, to));
 }
+
+// Estados que SOLO pone el sistema, porque representan algo que debe existir de verdad:
+// - PRE_MATRICULADO: existe una pre-matrícula (enviada por la web o registrada en el panel).
+// - MATRICULADO: esa pre-matrícula se aprobó (hay alumno y matrícula).
+// El personal no puede ponerlos a mano: así ninguna solicitud dice "pre-matriculada" sin datos detrás.
+export const SYSTEM_ONLY_STATUSES = ['PRE_MATRICULADO', 'MATRICULADO'];
+
+export function canTransitionManually(from, to) {
+  return canTransition(from, to) && !SYSTEM_ONLY_STATUSES.includes(to);
+}
+
+export function manualTransitions(from) {
+  return LEAD_STATUSES.filter((to) => canTransitionManually(from, to));
+}

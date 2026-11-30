@@ -32,6 +32,11 @@ export function createPreEnrollmentsController(service) {
       });
     },
 
+    async createFromLead(req, res) {
+      const preEnrollment = await service.createFromLead(req.valid.params.leadId, req.valid.body, req.user);
+      res.status(201).json({ data: await service.getById(preEnrollment.id) });
+    },
+
     async reject(req, res) {
       res.json({ data: await service.reject(req.valid.params.id, req.valid.body, req.user) });
     },

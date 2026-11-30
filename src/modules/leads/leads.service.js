@@ -2,7 +2,7 @@
 import { badRequest, notFound } from '../../shared/errors.js';
 import { DomainEvents, publish } from '../../shared/events.js';
 import { pageMeta, toPrismaPage } from '../../shared/pagination.js';
-import { allowedTransitions, canTransition } from './leads.state.js';
+import { canTransitionManually, manualTransitions, SYSTEM_ONLY_STATUSES } from './leads.state.js';
 
 const SORTS = {
   '-createdAt': [{ createdAt: 'desc' }],
@@ -20,7 +20,7 @@ export function createLeadsService({ leadsRepository, usersRepository, catalogSe
 
   async function getById(id) {
     const lead = await getOrFail(id);
-    return { ...lead, allowedTransitions: allowedTransitions(lead.status) };
+    return { ...lead, allowedTransitions: manualTransitions(lead.status) };
   }
 
   async function create(input, { source, idempotencyKey } = {}) {
@@ -93,10 +93,16 @@ export function createLeadsService({ leadsRepository, usersRepository, catalogSe
     async changeStatus(id, { status, note }, user) {
       const lead = await getOrFail(id);
 
-      if (!canTransition(lead.status, status)) {
-        throw badRequest(`No se puede pasar de ${lead.status} a ${status}`, {
-          allowed: allowedTransitions(lead.status),
-        });
+      if (SYSTEM_ONLY_STATUSES.includes(status)) {
+        throw badRequest(
+          status === 'PRE_MATRICULADO'
+            ? 'Para pre-matricular, registra la pre-matrícula con los datos del alumno desde la ficha de la solicitud.'
+            : 'La solicitud pasa a Matriculada sola cuando se aprueba su pre-matrícula.',
+          { allowed: manualTransitions(lead.status) },
+        );
+      }
+      if (!canTransitionManually(lead.status, status)) {
+        throw badRequest(`No se puede pasar de ${lead.status} a ${status}`, { allowed: manualTransitions(lead.status) });
       }
 
       await leadsRepository.changeStatus(id, {

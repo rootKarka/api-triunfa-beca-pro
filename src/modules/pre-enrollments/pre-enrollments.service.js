@@ -26,7 +26,55 @@ export function createPreEnrollmentsService({ repository, withTransaction, catal
     return preEnrollment;
   }
 
+  const toRecord = ({ student, academic, guardian }, extra) => ({
+    studentFirstName: student.firstName,
+    studentLastNameFather: student.lastNameFather,
+    studentLastNameMother: student.lastNameMother,
+    studentDni: student.dni,
+    studentBirthDate: student.birthDate,
+    studentPhone: student.phone,
+    studentEmail: student.email,
+    levelId: academic.levelId,
+    gradeId: academic.gradeId,
+    serviceId: academic.serviceId,
+    shiftId: academic.shiftId,
+    guardianFullName: guardian.fullName,
+    guardianDni: guardian.dni,
+    guardianPhone: guardian.phone,
+    guardianEmail: guardian.email,
+    ...extra,
+  });
+
   return {
+    // La asesora completa los datos de una solicitud existente (familia que llegó por
+    // WhatsApp, en persona, por el asistente o por "¿Quieres más información?").
+    async createFromLead(leadId, input, user) {
+      if (await repository.findPendingByStudentDni(input.student.dni)) {
+        throw conflict('Ya hay una pre-matrícula pendiente con el DNI de este alumno.');
+      }
+      await catalogService.assertAcademicSelection(input.academic);
+
+      return withTransaction(async (repo) => {
+        const lead = await repo.findLeadForPreEnrollment(leadId);
+        if (!lead) throw notFound('Solicitud no encontrada');
+        if (lead.preEnrollment) throw conflict('Esta solicitud ya tiene una pre-matrícula.');
+        if (lead.status === 'PERDIDO') throw badRequest('Reabre la solicitud (pásala a Contactada) antes de registrar la pre-matrícula.');
+        if (lead.status === 'MATRICULADO') throw badRequest('Esta solicitud ya terminó su proceso.');
+
+        const preEnrollment = await repo.create(toRecord(input, { leadId: lead.id, consentAt: new Date() }));
+        // Solicitudes que ya decían "pre-matriculada" sin datos (versiones anteriores) solo se completan.
+        if (lead.status !== 'PRE_MATRICULADO') {
+          await repo.moveLead(lead.id, {
+            fromStatus: lead.status,
+            toStatus: 'PRE_MATRICULADO',
+            userId: user.id,
+            note: `Pre-matrícula registrada en el panel por ${user.fullName ?? 'el personal'}.`,
+          });
+        }
+        return preEnrollment;
+      });
+    },
+
     async createFromPublicForm({ student, academic, guardian }) {
       if (await repository.findPendingByStudentDni(student.dni)) {
         throw conflict('Ya recibimos una pre-matrícula para este DNI. Te contactaremos pronto.');
@@ -62,25 +110,7 @@ export function createPreEnrollmentsService({ repository, withTransaction, catal
           leadCreated = true;
         }
 
-        const preEnrollment = await repo.create({
-          leadId: lead.id,
-          studentFirstName: student.firstName,
-          studentLastNameFather: student.lastNameFather,
-          studentLastNameMother: student.lastNameMother,
-          studentDni: student.dni,
-          studentBirthDate: student.birthDate,
-          studentPhone: student.phone,
-          studentEmail: student.email,
-          levelId: academic.levelId,
-          gradeId: academic.gradeId,
-          serviceId: academic.serviceId,
-          shiftId: academic.shiftId,
-          guardianFullName: guardian.fullName,
-          guardianDni: guardian.dni,
-          guardianPhone: guardian.phone,
-          guardianEmail: guardian.email,
-          consentAt: now,
-        });
+        const preEnrollment = await repo.create(toRecord({ student, academic, guardian }, { leadId: lead.id, consentAt: now }));
 
         return { preEnrollment, leadId: lead.id, leadCreated };
       });

@@ -71,6 +71,13 @@ export function createPreEnrollmentsRepository(db) {
     },
 
     // ── Leads vinculados ──
+    findLeadForPreEnrollment(id) {
+      return db.lead.findFirst({
+        where: { id, deletedAt: null },
+        select: { id: true, status: true, assignedToId: true, preEnrollment: { select: { id: true } } },
+      });
+    },
+
     findActiveLeadByPhones(phones) {
       return db.lead.findFirst({
         where: { ...ACTIVE_LEAD, phone: { in: phones }, preEnrollment: { is: null } },

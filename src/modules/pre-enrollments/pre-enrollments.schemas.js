@@ -30,6 +30,10 @@ export const createPreEnrollmentSchema = z.object({
   consent,
 });
 
+// Registrada por el personal en nombre de la familia (el consentimiento se da en persona o por WhatsApp).
+export const createFromLeadSchema = createPreEnrollmentSchema.omit({ consent: true });
+export const leadIdParams = z.object({ leadId: uuid });
+
 export const PRE_ENROLLMENT_STATUSES = ['PENDIENTE', 'APROBADA', 'RECHAZADA'];
 
 export const listPreEnrollmentsQuery = paginationQuery.extend({

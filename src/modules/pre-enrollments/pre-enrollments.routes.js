@@ -10,7 +10,9 @@ import { createPreEnrollmentsRepository } from './pre-enrollments.repository.js'
 import { createPreEnrollmentsService } from './pre-enrollments.service.js';
 import { createPreEnrollmentsController } from './pre-enrollments.controller.js';
 import {
+  createFromLeadSchema,
   createPreEnrollmentSchema,
+  leadIdParams,
   listPreEnrollmentsQuery,
   preEnrollmentIdParams,
   rejectSchema,
@@ -37,6 +39,8 @@ export const preEnrollmentsAdminRouter = Router();
 const byId = validate({ params: preEnrollmentIdParams });
 
 preEnrollmentsAdminRouter.get('/', validate({ query: listPreEnrollmentsQuery }), controller.list);
+// POST /admin/pre-enrollments/from-lead/:leadId → la asesora completa los datos de una solicitud
+preEnrollmentsAdminRouter.post('/from-lead/:leadId', validate({ params: leadIdParams, body: createFromLeadSchema }), controller.createFromLead);
 preEnrollmentsAdminRouter.get('/:id', byId, controller.getById);
 preEnrollmentsAdminRouter.post('/:id/approve', byId, controller.approve);
 preEnrollmentsAdminRouter.post('/:id/reject', validate({ params: preEnrollmentIdParams, body: rejectSchema }), controller.reject);

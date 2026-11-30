@@ -128,13 +128,14 @@ curl http://localhost:4000/api/v1/auth/me -H "Authorization: Bearer TOKEN"
 | GET | `/api/v1/admin/leads` | ADMIN, ASESOR | Lista con filtros: `status, source, priority, levelId, assignedToId (o none), q, sort (-createdAt, createdAt, priority), page, limit` |
 | POST | `/api/v1/admin/leads` | ADMIN, ASESOR | Registrar una solicitud presencial o de WhatsApp |
 | GET | `/api/v1/admin/leads/:id` | ADMIN, ASESOR | Detalle con historial y `allowedTransitions` (estados a los que puede pasar) |
-| PATCH | `/api/v1/admin/leads/:id/status` | ADMIN, ASESOR | `{ status, note? }` (note obligatoria si es PERDIDO) |
+| PATCH | `/api/v1/admin/leads/:id/status` | ADMIN, ASESOR | `{ status, note? }` (note obligatoria si es PERDIDO). `PRE_MATRICULADO` y `MATRICULADO` **no se ponen a mano**: los pone el sistema al registrar y al aprobar la pre-matrícula |
 | PATCH | `/api/v1/admin/leads/:id/assign` | ADMIN, ASESOR | `{ assignedToId }` (o `null` para quitar) |
 | POST | `/api/v1/admin/leads/:id/activities` | ADMIN, ASESOR | `{ type: NOTE \| CALL \| WHATSAPP, note }` |
 | POST | `/api/v1/admin/leads/:id/ai/classify` | ADMIN, ASESOR | Vuelve a clasificar con IA (prioridad, resumen, siguiente acción) |
 | POST | `/api/v1/admin/leads/:id/ai/whatsapp-draft` | ADMIN, ASESOR | Borrador de WhatsApp + link `wa.me` listo para abrir |
 | GET | `/api/v1/admin/pre-enrollments` | ADMIN, ASESOR | Lista (`status, q, page, limit`) con contadores por estado en `meta.counts` |
 | GET | `/api/v1/admin/pre-enrollments/:id` | ADMIN, ASESOR | Detalle |
+| POST | `/api/v1/admin/pre-enrollments/from-lead/:leadId` | ADMIN, ASESOR | La asesora completa la pre-matrícula de una solicitud (`{ student, academic, guardian }`, mismas reglas que la web). La solicitud pasa sola a PRE_MATRICULADO |
 | POST | `/api/v1/admin/pre-enrollments/:id/approve` | ADMIN, ASESOR | Crea alumno, apoderado, usuarios y matrícula. Devuelve contraseñas temporales **una sola vez** |
 | POST | `/api/v1/admin/pre-enrollments/:id/reject` | ADMIN, ASESOR | `{ reason }` |
 | GET | `/api/v1/admin/users` | ADMIN, ASESOR | Personal activo (`?role=ASESOR`) para el selector "Asignar a" |
