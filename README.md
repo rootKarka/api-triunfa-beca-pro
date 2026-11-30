@@ -176,7 +176,16 @@ Un alumno solo puede ver su propio `studentId` y un apoderado solo el de sus hij
 | POST | `/scan` | `{ token }` (el texto del QR) → registra la asistencia de hoy. Responde `REGISTRADA` o `YA_REGISTRADA` con el nombre, nivel y grado del alumno |
 | POST | `/manual` | `{ studentId }` → plan B sin cámara (ej. el simulador de iOS) |
 
-"Hoy" se calcula en hora de Perú (America/Lima), no en la hora del servidor.
+"Hoy" se calcula en hora de Perú (America/Lima), no en la hora del servidor. Con QR, si el alumno llega después de la hora de entrada de su turno + 15 minutos, queda como **tardanza** (`attendanceStatus`). Los fines de semana no se registra asistencia.
+
+### Lista de asistencia (panel) — prefijo `/api/v1/admin/attendance`
+
+| Método | Ruta | Descripción |
+| --- | --- | --- |
+| GET | `/roll?date=&levelId=&gradeId=&shiftId=&q=` | (ADMIN, ASESOR, DOCENTE) Alumnos matriculados ese día con su estado (`record: { status, method, markedBy }` o `null` = ausente), resumen y permisos (`editable`, `reason`, `canRemoveQr`) |
+| PUT | `/roll` | (DOCENTE, ADMIN) `{ date, changes: [{ studentId, status: PRESENTE \| TARDANZA \| AUSENTE }] }` → guarda todo en una transacción |
+
+Reglas: nadie marca días futuros ni sábados/domingos; el docente corrige hasta 7 días atrás y el admin cualquier fecha; una asistencia registrada con QR solo la quita el admin. La tardanza cuenta como asistencia en el porcentaje y se informa aparte (`lateDays`).
 
 ### Cuenta
 

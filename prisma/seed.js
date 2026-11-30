@@ -328,21 +328,36 @@ async function seedExams({ levels }, students) {
   }
 }
 
-async function seedAttendance(students) {
-  const demo = students.find((s) => s.isDemo);
-  const records = [];
-  // Últimos 15 días hábiles, con 2 faltas.
-  for (let offset = 1, counted = 0; counted < 15; offset++) {
+// Últimos 15 días hábiles (sin hoy) para todos: ~88 % de asistencia y algunas tardanzas.
+// Diego (la cuenta demo) tiene un historial fijo: 2 faltas y 2 tardanzas.
+async function seedAttendance(students, users) {
+  const days = [];
+  for (let offset = 1; days.length < 15; offset++) {
     const date = new Date();
     date.setUTCDate(date.getUTCDate() - offset);
     const weekday = date.getUTCDay();
-    if (weekday === 0 || weekday === 6) continue;
-    counted++;
-    if (counted === 4 || counted === 11) continue; // faltas
-    records.push({
-      studentId: demo.id,
-      date: dateOnly(date.toISOString().slice(0, 10)),
-      method: 'QR',
+    if (weekday !== 0 && weekday !== 6) days.push(date.toISOString().slice(0, 10));
+  }
+  const records = [];
+  for (const student of students) {
+    days.forEach((day, index) => {
+      const counted = index + 1;
+      let status;
+      if (student.isDemo) {
+        if (counted === 4 || counted === 11) return; // faltas
+        status = counted === 2 || counted === 9 ? 'TARDANZA' : 'PRESENTE';
+      } else {
+        if (rand() < 0.12) return; // falta
+        status = rand() < 0.1 ? 'TARDANZA' : 'PRESENTE';
+      }
+      const manual = !student.isDemo && rand() < 0.15;
+      records.push({
+        studentId: student.id,
+        date: dateOnly(day),
+        method: manual ? 'MANUAL' : 'QR',
+        status,
+        markedById: users.docente.id,
+      });
     });
   }
   await prisma.attendanceRecord.createMany({ data: records });
@@ -626,7 +641,7 @@ async function main() {
   await seedExams(catalog, students);
 
   console.log('✅ Asistencia...');
-  await seedAttendance(students);
+  await seedAttendance(students, users);
 
   console.log('📨 Solicitudes (leads) e historial...');
   await seedLeads(catalog, users);
@@ -637,6 +652,8 @@ async function main() {
   console.log('🌐 Contenido de la web...');
   await seedCms();
 
+  await refreshWebCache();
+
   console.log('\n🎉 Listo. Usuarios de prueba (contraseña: la de SEED_DEMO_PASSWORD):');
   console.table([
     { correo: 'admin@triunfabeca.pe', rol: 'ADMIN' },
@@ -645,6 +662,29 @@ async function main() {
     { correo: 'alumno@triunfabeca.pe', rol: 'ALUMNO (Diego, preuniversitario)' },
     { correo: 'apoderado@triunfabeca.pe', rol: 'APODERADO (madre de Diego y Valeria)' },
   ]);
+}
+
+// El seed crea niveles, servicios y turnos con ids NUEVOS. La web guarda el catálogo en caché
+// (hasta 1 h), así que hay que avisarle; si no, sus formularios envían ids que ya no existen.
+async function refreshWebCache() {
+  const url = process.env.WEB_REVALIDATE_URL;
+  const secret = process.env.REVALIDATE_SECRET;
+  if (!url || !secret) {
+    console.warn('⚠️  Falta WEB_REVALIDATE_URL o REVALIDATE_SECRET en el .env: la web seguirá con el catálogo viejo.');
+    console.warn('    Para refrescarla, guarda cualquier sección en Contenido del panel.');
+    return;
+  }
+  try {
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-revalidate-secret': secret },
+      body: JSON.stringify({ tags: ['content'] }),
+      signal: AbortSignal.timeout(10000),
+    });
+    console.log(response.ok ? `🔄 Caché de la web refrescada (${url})` : `⚠️  La web respondió ${response.status} al refrescar la caché (¿secreto distinto?)`);
+  } catch (error) {
+    console.warn(`⚠️  No se pudo avisar a la web (${error.message}). Guarda cualquier sección en Contenido para refrescarla.`);
+  }
 }
 
 main()

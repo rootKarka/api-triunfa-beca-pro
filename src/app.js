@@ -24,7 +24,7 @@ import {
 import { usersAdminRouter } from './modules/users/users.routes.js';
 import { chatPublicRouter } from './modules/chat/chat.routes.js';
 import { meRouter } from './modules/me/me.routes.js';
-import { attendanceRouter } from './modules/attendance/attendance.routes.js';
+import { attendanceAdminRouter, attendanceRouter } from './modules/attendance/attendance.routes.js';
 import { dashboardRouter } from './modules/dashboard/dashboard.routes.js';
 import { studentsAdminRouter } from './modules/students/students.routes.js';
 import { examsAdminRouter } from './modules/exams/exams.routes.js';
@@ -95,6 +95,8 @@ export function createApp() {
   const academic = [authenticate, authorize('ADMIN', 'ASESOR', 'DOCENTE')];
   app.use('/api/v1/admin/students', ...academic, studentsAdminRouter);
   app.use('/api/v1/admin/exams', ...academic, examsAdminRouter);
+  // Lista de asistencia: el asesor la ve; marcan solo docente y admin (lo controla la ruta PUT).
+  app.use('/api/v1/admin/attendance', ...academic, attendanceAdminRouter);
   app.use('/api/v1/admin/cms', authenticate, authorize('ADMIN'), cmsAdminRouter);
   app.use('/api/v1/admin/staff', authenticate, authorize('ADMIN'), staffRouter);
 

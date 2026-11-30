@@ -72,7 +72,7 @@ export function createMeRepository(prisma) {
       return prisma.attendanceRecord.findMany({
         where: { studentId, date: { gte: from, lte: to } },
         orderBy: { date: 'desc' },
-        select: { date: true, method: true, createdAt: true },
+        select: { date: true, method: true, status: true, createdAt: true },
       });
     },
   };

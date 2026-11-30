@@ -60,6 +60,12 @@ enum AttendanceMethod {
   MANUAL
 }
 
+// Ausente = no hay registro ese día. La tardanza cuenta como asistencia, pero se reporta aparte.
+enum AttendanceStatus {
+  PRESENTE
+  TARDANZA
+}
+
 enum ChatRole {
   USER
   ASSISTANT
@@ -92,6 +98,7 @@ model User {
   activities    LeadActivity[]
   chatSessions  ChatSession[]
   aiUsage       AiUsage[]
+  attendanceMarked AttendanceRecord[] @relation("AttendanceMarkedBy")
 
   @@map("users")
 }
@@ -366,11 +373,17 @@ model AttendanceRecord {
   studentId String           @map("student_id") @db.Uuid
   date      DateTime         @db.Date
   method    AttendanceMethod @default(QR)
+  status    AttendanceStatus @default(PRESENTE)
+  // Quién lo marcó o corrigió por última vez (null: registros anteriores a este cambio o datos de prueba).
+  markedById String?         @map("marked_by_id") @db.Uuid
   createdAt DateTime         @default(now()) @map("created_at")
+  updatedAt DateTime         @default(now()) @updatedAt @map("updated_at")
 
-  student Student @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  student  Student @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  markedBy User?   @relation("AttendanceMarkedBy", fields: [markedById], references: [id], onDelete: SetNull)
 
   @@unique([studentId, date]) // una asistencia por alumno por día
+  @@index([date]) // lista de asistencia de un día (módulo Asistencia del panel)
   @@map("attendance_records")
 }
 

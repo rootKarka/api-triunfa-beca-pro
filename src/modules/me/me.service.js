@@ -67,6 +67,9 @@ export function attendanceStats(records, from, to, enrolledSince) {
   const present = new Set(records.map((r) => (typeof r.date === 'string' ? r.date : isoDate(r.date))));
   const expected = weekdaysBetween(start, to).filter((day) => day !== to || present.has(day));
   const attended = expected.filter((day) => present.has(day)).length;
+  // La tardanza cuenta como asistencia (sube el %), pero se informa aparte.
+  const lateSet = new Set(records.filter((r) => r.status === 'TARDANZA').map((r) => (typeof r.date === 'string' ? r.date : isoDate(r.date))));
+  const late = expected.filter((day) => lateSet.has(day)).length;
 
   // Racha: días hábiles seguidos con asistencia, contando hacia atrás desde hoy (si hoy aún no marcó, desde ayer).
   let streak = 0;
@@ -82,6 +85,7 @@ export function attendanceStats(records, from, to, enrolledSince) {
     to,
     expectedDays: expected.length,
     attendedDays: attended,
+    lateDays: late,
     rate: expected.length ? round((attended / expected.length) * 100) : null,
     streak,
     markedToday: present.has(to),
@@ -111,7 +115,7 @@ export function createMeService({ meRepository }) {
     const enrolledSince = student.enrollments?.[0]?.createdAt ? isoDate(student.enrollments[0].createdAt) : null;
     return {
       stats: attendanceStats(records, from, to, enrolledSince),
-      records: records.map((r) => ({ date: isoDate(r.date), method: r.method, at: r.createdAt })),
+      records: records.map((r) => ({ date: isoDate(r.date), method: r.method, status: r.status ?? 'PRESENTE', at: r.createdAt })),
     };
   }
 
