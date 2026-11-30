@@ -1,7 +1,8 @@
 // Alumnos en el panel: lista con filtros y ficha completa.
 import { notFound } from '../../shared/errors.js';
 import { pageMeta, toPrismaPage } from '../../shared/pagination.js';
-import { addDays, dateOnly, todayInPeru, weekdaysBetween } from '../../shared/dates.js';
+import { addDays, dateOnly, todayInPeru } from '../../shared/dates.js';
+import { attendanceStats } from '../me/me.service.js';
 
 export function createStudentsService({ prisma, meService }) {
   return {
@@ -46,17 +47,18 @@ export function createStudentsService({ prisma, meService }) {
       // Asistencia de los últimos 30 días para los alumnos de esta página (una sola consulta).
       const today = todayInPeru();
       const from = addDays(today, -29);
-      const counts = await prisma.attendanceRecord.groupBy({
-        by: ['studentId'],
+      const records = await prisma.attendanceRecord.findMany({
         where: { studentId: { in: rows.map((r) => r.id) }, date: { gte: dateOnly(from), lte: dateOnly(today) } },
-        _count: { _all: true },
+        select: { studentId: true, date: true },
       });
-      const attended = new Map(counts.map((c) => [c.studentId, c._count._all]));
+      const byStudent = new Map();
+      for (const r of records) byStudent.set(r.studentId, [...(byStudent.get(r.studentId) ?? []), r]);
 
       const items = rows.map((s) => {
         const enrollment = s.enrollments[0] ?? null;
-        const since = enrollment ? enrollment.createdAt.toISOString().slice(0, 10) : from;
-        const expected = weekdaysBetween(since > from ? since : from, today).length;
+        const since = enrollment ? enrollment.createdAt.toISOString().slice(0, 10) : null;
+        // Misma fórmula que la ficha y la app (ver attendanceStats en me.service.js).
+        const stats = attendanceStats(byStudent.get(s.id) ?? [], from, today, since);
         const last = s.examResults[0];
         return {
           id: s.id,
@@ -71,7 +73,7 @@ export function createStudentsService({ prisma, meService }) {
             service: enrollment.service.name,
             shift: enrollment.shift.name,
           },
-          attendanceRate: expected ? Math.round(((attended.get(s.id) ?? 0) / expected) * 100) : null,
+          attendanceRate: stats.rate === null ? null : Math.round(stats.rate),
           lastExam: last ? { score: Number(last.totalScore), maxScore: Number(last.exam.maxScore), rank: last.rank } : null,
         };
       });

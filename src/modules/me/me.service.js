@@ -59,10 +59,13 @@ function shapeExams(results) {
   }));
 }
 
-function attendanceStats(records, from, to, enrolledSince) {
+// Estadísticas de asistencia (una sola fórmula para la app, la ficha y la lista del panel):
+// - Solo cuentan los días hábiles desde la matrícula (no antes).
+// - El día de HOY solo cuenta si ya marcó: así nadie aparece con 0 % a primera hora.
+export function attendanceStats(records, from, to, enrolledSince) {
   const start = enrolledSince && enrolledSince > from ? enrolledSince : from;
-  const expected = weekdaysBetween(start, to);
-  const present = new Set(records.map((r) => isoDate(r.date)));
+  const present = new Set(records.map((r) => (typeof r.date === 'string' ? r.date : isoDate(r.date))));
+  const expected = weekdaysBetween(start, to).filter((day) => day !== to || present.has(day));
   const attended = expected.filter((day) => present.has(day)).length;
 
   // Racha: días hábiles seguidos con asistencia, contando hacia atrás desde hoy (si hoy aún no marcó, desde ayer).

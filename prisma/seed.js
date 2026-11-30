@@ -247,6 +247,8 @@ async function seedStudents({ levels, services, shifts }, users) {
         serviceId: levelSlug === 'preuniversitario' ? services.preuniversitario.id : services.reforzamiento.id,
         shiftId: isDemo || rand() < 0.5 ? shifts.tarde.id : shifts.manana.id,
         period: '2026-II',
+        // Matriculados hace ~4 meses: así su asistencia de los últimos 30 días cuenta completa.
+        createdAt: daysAgo(120),
       },
     });
 
