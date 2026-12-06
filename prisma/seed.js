@@ -1,4 +1,4 @@
-// Datos de prueba de Triunfa Beca.
+// Datos de prueba de Academia Newton.
 // ⚠️ BORRA todos los datos y los vuelve a crear. Todo es ficticio (nombres, DNI, correos).
 // Uso: npm run db:seed
 import 'dotenv/config';
@@ -163,12 +163,12 @@ async function seedUsers(passwordHash) {
     prisma.user.create({ data: { email, fullName, role, passwordHash } });
 
   return {
-    admin: await create('admin@triunfabeca.pe', 'Administración Triunfa Beca', 'ADMIN'),
-    asesora: await create('asesora@triunfabeca.pe', 'Rosa Quispe', 'ASESOR'),
-    asesor2: await create('asesor@triunfabeca.pe', 'Carlos Huamán', 'ASESOR'),
-    docente: await create('docente@triunfabeca.pe', 'Miguel Paredes', 'DOCENTE'),
-    alumnoUser: await create('alumno@triunfabeca.pe', 'Diego Mamani Flores', 'ALUMNO'),
-    apoderadoUser: await create('apoderado@triunfabeca.pe', 'Elena Flores Ríos', 'APODERADO'),
+    admin: await create('admin@academianewton.pe', 'Administración Academia Newton', 'ADMIN'),
+    asesora: await create('asesora@academianewton.pe', 'Rosa Quispe', 'ASESOR'),
+    asesor2: await create('asesor@academianewton.pe', 'Carlos Huamán', 'ASESOR'),
+    docente: await create('docente@academianewton.pe', 'Miguel Paredes', 'DOCENTE'),
+    alumnoUser: await create('alumno@academianewton.pe', 'Diego Mamani Flores', 'ALUMNO'),
+    apoderadoUser: await create('apoderado@academianewton.pe', 'Elena Flores Ríos', 'APODERADO'),
   };
 }
 
@@ -188,7 +188,7 @@ async function seedStudents({ levels, services, shifts }, users) {
       fullName: 'Elena Flores Ríos',
       dni: '40123456',
       phone: '987654321',
-      email: 'apoderado@triunfabeca.pe',
+      email: 'apoderado@academianewton.pe',
       userId: users.apoderadoUser.id,
     },
   });
@@ -213,7 +213,7 @@ async function seedStudents({ levels, services, shifts }, users) {
         dni: String(71000000 + i * 137),
         birthDate: dateOnly(`${birthYear}-${String(1 + (i % 12)).padStart(2, '0')}-15`),
         phone: isDemo ? '912345678' : phone(),
-        email: isDemo ? 'alumno@triunfabeca.pe' : `${slugify(firstName)}.${slugify(lastNameFather)}${i}@example.com`,
+        email: isDemo ? 'alumno@academianewton.pe' : `${slugify(firstName)}.${slugify(lastNameFather)}${i}@example.com`,
         userId: isDemo ? users.alumnoUser.id : undefined,
       },
     });
@@ -614,7 +614,7 @@ async function seedCms() {
     data: [
       { key: 'phone', value: '947 377 284' },
       { key: 'whatsapp', value: '51947377284' },
-      { key: 'email', value: 'triunfabeca@gmail.com' },
+      { key: 'email', value: 'academianewton2027@gmail.com' },
       { key: 'address', value: 'Calle Nicolás Vela' },
       { key: 'addressReference', value: 'Por el Parque de Pascual Alegre' },
       { key: 'city', value: 'Atalaya, Ucayali' },
@@ -656,11 +656,11 @@ async function main() {
 
   console.log('\n🎉 Listo. Usuarios de prueba (contraseña: la de SEED_DEMO_PASSWORD):');
   console.table([
-    { correo: 'admin@triunfabeca.pe', rol: 'ADMIN' },
-    { correo: 'asesora@triunfabeca.pe', rol: 'ASESOR' },
-    { correo: 'docente@triunfabeca.pe', rol: 'DOCENTE' },
-    { correo: 'alumno@triunfabeca.pe', rol: 'ALUMNO (Diego, preuniversitario)' },
-    { correo: 'apoderado@triunfabeca.pe', rol: 'APODERADO (madre de Diego y Valeria)' },
+    { correo: 'admin@academianewton.pe', rol: 'ADMIN' },
+    { correo: 'asesora@academianewton.pe', rol: 'ASESOR' },
+    { correo: 'docente@academianewton.pe', rol: 'DOCENTE' },
+    { correo: 'alumno@academianewton.pe', rol: 'ALUMNO (Diego, preuniversitario)' },
+    { correo: 'apoderado@academianewton.pe', rol: 'APODERADO (madre de Diego y Valeria)' },
   ]);
 }
 

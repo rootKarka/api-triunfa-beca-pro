@@ -1,4 +1,4 @@
-// Triunfa Beca — esquema Prisma (alcance para la presentación del 3 de diciembre)
+// Academia Newton — esquema Prisma (alcance para la presentación del 3 de diciembre)
 // Versión de Prisma: 6.x (NO 7: Prisma 7 exige prisma.config.ts y adaptadores, y genera TypeScript).
 // Base de datos: PostgreSQL (Neon). Variable: DATABASE_URL (ver README).
 

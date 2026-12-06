@@ -32,9 +32,9 @@ export const SECTION_DEFINITIONS = {
       images: list('Fotos', { itemLabel: 'Foto', max: 3, fields: { image: image('Foto', { required: true }) } }),
     },
     defaults: {
-      badge: 'Academia Triunfa Beca',
+      badge: 'Academia Newton',
       title: 'Tu esfuerzo de hoy construye tu futuro.',
-      subtitle: 'Prepárate, aprende y alcanza tus metas con Triunfa Beca.',
+      subtitle: 'Prepárate, aprende y alcanza tus metas con Academia Newton.',
       description:
         'Formación académica para estudiantes de Inicial, Primaria, Secundaria y Preuniversitario, además de asesoramiento para postulantes a Beca 18.',
       primaryButton: { label: 'Quiero matricularme', href: '#matricula' },
@@ -57,7 +57,7 @@ export const SECTION_DEFINITIONS = {
       eyebrow: 'Resultados que nos respaldan',
       title: 'Nuestros ingresantes',
       subtitle:
-        'Estudiantes que alcanzaron sus metas académicas e ingresaron a prestigiosas universidades con el apoyo de Triunfa Beca.',
+        'Estudiantes que alcanzaron sus metas académicas e ingresaron a prestigiosas universidades con el apoyo de Academia Newton.',
     },
   },
 
@@ -76,7 +76,7 @@ export const SECTION_DEFINITIONS = {
       }),
     },
     defaults: {
-      eyebrow: '¿Por qué elegir Triunfa Beca?',
+      eyebrow: '¿Por qué elegir Academia Newton?',
       title: 'Preparándote para alcanzar tus metas',
       subtitle: 'Una academia cercana, con docentes que acompañan a cada estudiante en su propio ritmo de aprendizaje.',
       cards: [
@@ -240,9 +240,9 @@ export const SECTION_DEFINITIONS = {
       }),
     },
     defaults: {
-      title: 'Asistente Triunfa Beca',
+      title: 'Asistente Academia Newton',
       welcome:
-        '¡Hola! 👋 Soy el asistente virtual de Triunfa Beca. Puedo contarte sobre niveles, horarios, talleres y la asesoría gratuita para Beca 18. ¿En qué te ayudo?',
+        '¡Hola! 👋 Soy el asistente virtual de Academia Newton. Puedo contarte sobre niveles, horarios, talleres y la asesoría gratuita para Beca 18. ¿En qué te ayudo?',
       placeholder: 'Escribe tu pregunta...',
       quickReplies: [
         { text: 'Ver horarios' },
@@ -263,7 +263,7 @@ export const SECTION_DEFINITIONS = {
       ogImage: image('Imagen al compartir (1200×630)'),
     },
     defaults: {
-      metaTitle: 'Triunfa Beca | Academia preuniversitaria en Atalaya',
+      metaTitle: 'Academia Newton | Preuniversitaria en Atalaya',
       metaDescription:
         'Academia en Atalaya, Ucayali: reforzamiento escolar, preparación preuniversitaria y asesoría gratuita para Beca 18.',
     },

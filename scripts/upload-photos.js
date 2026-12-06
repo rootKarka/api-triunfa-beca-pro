@@ -13,7 +13,7 @@ import { parseSectionContent, defaultSections } from '../src/modules/cms/section
 import { revalidateWeb } from '../src/infra/web-revalidator.js';
 
 const HERO = [
-  ['portada-aula-primaria', 'Estudiantes de primaria trabajando en el aula de Triunfa Beca'],
+  ['portada-aula-primaria', 'Estudiantes de primaria trabajando en el aula de Academia Newton'],
   ['portada-aula-secundaria', 'Estudiantes de secundaria resolviendo ejercicios en clase'],
   ['portada-clase-con-docente', 'Docente acompañando a sus estudiantes en una clase'],
 ];

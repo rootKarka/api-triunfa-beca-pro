@@ -8,7 +8,7 @@ import { revalidateWeb } from './infra/web-revalidator.js';
 const app = createApp();
 
 const server = app.listen(env.PORT, () => {
-  logger.info(`🚀 API Triunfa Beca escuchando en http://localhost:${env.PORT} (${env.NODE_ENV})`);
+  logger.info(`🚀 API Academia Newton escuchando en http://localhost:${env.PORT} (${env.NODE_ENV})`);
   // Tras cada despliegue, la forma del contenido puede haber cambiado (ej. el asistente nuevo):
   // se avisa a la web para que no siga mostrando su versión en caché.
   setTimeout(() => revalidateWeb(['content']), 5000);

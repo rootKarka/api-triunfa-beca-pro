@@ -1,6 +1,6 @@
-# API Triunfa Beca
+# API Academia Newton
 
-API REST de la plataforma Triunfa Beca: Node.js 22 + Express 5 + PostgreSQL (Neon) + Prisma 6.
+API REST de la plataforma Academia Newton: Node.js 22 + Express 5 + PostgreSQL (Neon) + Prisma 6.
 Un solo backend para la web pública, el panel administrativo y la app iOS.
 
 ## Estructura
@@ -88,11 +88,11 @@ Usuarios de prueba (contraseña: la de `SEED_DEMO_PASSWORD`, por defecto `Triunf
 
 | Correo | Rol |
 | --- | --- |
-| admin@triunfabeca.pe | ADMIN |
-| asesora@triunfabeca.pe | ASESOR |
-| docente@triunfabeca.pe | DOCENTE |
-| alumno@triunfabeca.pe | ALUMNO (Diego, preuniversitario, con 5 simulacros) |
-| apoderado@triunfabeca.pe | APODERADO (madre de Diego y Valeria) |
+| admin@academianewton.pe | ADMIN |
+| asesora@academianewton.pe | ASESOR |
+| docente@academianewton.pe | DOCENTE |
+| alumno@academianewton.pe | ALUMNO (Diego, preuniversitario, con 5 simulacros) |
+| apoderado@academianewton.pe | APODERADO (madre de Diego y Valeria) |
 
 ```bash
 # Salud de la API y de la base de datos
@@ -104,7 +104,7 @@ curl http://localhost:4000/api/v1/public/content
 # Login
 curl -X POST http://localhost:4000/api/v1/auth/login \
   -H "Content-Type: application/json" \
-  -d '{"email":"alumno@triunfabeca.pe","password":"TriunfaDemo2026!"}'
+  -d '{"email":"alumno@academianewton.pe","password":"TriunfaDemo2026!"}'
 
 # Perfil (reemplaza TOKEN por el accessToken del login)
 curl http://localhost:4000/api/v1/auth/me -H "Authorization: Bearer TOKEN"

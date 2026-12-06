@@ -1,7 +1,7 @@
 {
   "name": "triunfa-beca-api",
   "version": "1.0.0",
-  "description": "API REST de Triunfa Beca (Node.js + Express + PostgreSQL)",
+  "description": "API REST de Academia Newton (Node.js + Express + PostgreSQL)",
   "type": "module",
   "main": "src/server.js",
   "engines": {
